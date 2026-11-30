@@ -1,19 +1,39 @@
 [package]
-name = {{crate_name_quoted}}
+name = "spatie-site-search"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
-authors = [{{author_quoted}}]
-description = {{description_quoted}}
+rust-version = "1.99"
+publish = false
+authors = ["Freek Van der Herten <freek@spatie.be>"]
+description = "Search the rendered pages of your site"
 license = "MIT"
-repository = "https://github.com/{{owner}}/{{repository}}"
-documentation = "https://docs.rs/{{crate_name}}"
+repository = "https://github.com/spatie/laravel-site-search-rust"
 readme = "README.md"
 keywords = ["spatie"]
 categories = ["development-tools"]
 include = ["/src/", "/tests/*.rs", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
 [dependencies]
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
+spatie-crawler = "=0.2.2"
+globset = "0.4"
+scraper = "0.24"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+url = "2"
+clap = { version = "4", features = ["derive", "env"] }
+
+[features]
+default = ["database-sqlite"]
+database-sqlite = ["laravel/database-sqlite"]
+database-mysql = ["laravel/database-mysql"]
+database-postgres = ["laravel/database-postgres"]
+
+[dev-dependencies]
+axum = "0.8"
+tempfile = "3"
 
 [lints.rust]
 unsafe_code = "forbid"

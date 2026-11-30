@@ -50,22 +50,59 @@ jobs:
       - run: cargo package --locked --allow-dirty
 
   msrv:
-    name: MSRV / 1.89.0
+    name: MSRV / 1.99.0
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.89.0
+          toolchain: 1.99.0
       - name: Configure template sample
         if: hashFiles('configure.py') != ''
         run: |
           python3 configure.py --defaults --no-check
           cargo generate-lockfile
       - uses: Swatinem/rust-cache@v2
-      - run: cargo +1.89.0 test --locked --all-targets --all-features
-      - run: cargo +1.89.0 test --locked --doc --all-features
+      - run: cargo +1.99.0 test --locked --all-targets --all-features
+      - run: cargo +1.99.0 test --locked --doc --all-features
+
+  databases:
+    name: MySQL and PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: search_test
+          MYSQL_USER: search
+          MYSQL_PASSWORD: disposable-test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: search_test
+          POSTGRES_USER: search
+          POSTGRES_PASSWORD: disposable-test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U search -d search_test"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --all-features --test site_search -- --test-threads=1
+        env:
+          SITE_SEARCH_TEST_DATABASE_URL: mysql://search:disposable-test@127.0.0.1:3306/search_test
+      - run: cargo test --locked --all-features --test site_search -- --test-threads=1
+        env:
+          SITE_SEARCH_TEST_DATABASE_URL: postgres://search:disposable-test@127.0.0.1:5432/search_test
 
   audit:
     name: Security audit
