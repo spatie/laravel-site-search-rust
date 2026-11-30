@@ -2,7 +2,7 @@
 #![cfg(feature = "database-sqlite")]
 use laravel::{
     Application,
-    config::Env,
+    config::{Env, database::ConnectionConfig},
     container::Inject,
     model::update,
     queue::{self, Queueable},
@@ -63,12 +63,24 @@ impl SearchProfile for ThirdOnly {
     }
 }
 
+fn in_memory_database() -> ConnectionConfig {
+    // A UNC-shaped name is absolute on Windows and Unix, without a drive prefix
+    // that SQLx cannot serialize to a URL during native refresh_database setup.
+    let mut connection = ConnectionConfig::sqlite(
+        laravel::db::sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(format!("//site-search/{}", uuid::Uuid::new_v4()))
+            .in_memory(true)
+            .shared_cache(true),
+    );
+    connection.max_connections = 1;
+    connection
+}
+
 fn application() -> Application {
     Application::configure()
         .replace_env(Env::from_iter([
             ("APP_ENV", "testing"),
             ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite::memory:"),
             ("CACHE_STORE", "memory"),
             ("QUEUE_CONNECTION", "sync"),
             ("SITE_SEARCH_PROFILE", "local"),
@@ -77,6 +89,9 @@ fn application() -> Application {
             providers.add(spatie_site_search::service_provider());
         })
         .with_config(|config, _| {
+            config
+                .database
+                .add_connection("sqlite", in_memory_database());
             config.section_mut::<Config>().default_indexer = Arc::new(CustomIndexer);
         })
         .with_services(|services| {
@@ -290,12 +305,16 @@ fn custom_job_application() -> Application {
         .replace_env(Env::from_iter([
             ("APP_ENV", "testing"),
             ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite::memory:"),
             ("QUEUE_CONNECTION", "sync"),
             ("SITE_SEARCH_QUEUE_CONNECTION", "sync"),
         ]))
         .with_providers(|providers| {
             providers.add(spatie_site_search::service_provider_with_job::<CustomCrawl>());
+        })
+        .with_config(|config, _| {
+            config
+                .database
+                .add_connection("sqlite", in_memory_database());
         })
         .refresh_database()
         .create()
