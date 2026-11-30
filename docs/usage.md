@@ -60,7 +60,9 @@ The package applies same-origin, path-subtree, do-not-crawl and HTML MIME rules 
 
 Run one crawl per index at a time. The package stages pages in memory and replaces rows in a database transaction only after a complete, failure-free crawl. Default bounds are 10,000 requests and 30 minutes; reaching either is an error, not a successful partial reindex. A successful refresh removes stale and newly archived pages. Cancellation, request failure and transaction errors preserve the old index. Different index names share tables but not results.
 
-Queries contain up to 32 distinct lowercase Unicode alphanumeric tokens, all required. Punctuation separates tokens; it is not SQL or full-text syntax. Title occurrences contribute 8 points, body occurrences 1 point, with 10 occurrences per token counted in each field. Higher scores sort first and URL breaks ties. Empty queries, punctuation-only queries, or a zero limit return no hits. There is no stemming, prefix matching, or accent folding. Text is HTML-decoded before tokenization.
+Database and in-memory queries contain up to 32 distinct lowercase Unicode alphanumeric tokens, all required. Punctuation separates tokens; it is not SQL or full-text syntax. Title occurrences contribute 8 points; body and description occurrences contribute 1 point, with 10 occurrences per token counted in each field. Higher scores sort first and URL breaks ties. Empty queries, punctuation-only queries, or a zero limit return no hits. There is no stemming, prefix matching, or accent folding. Text is HTML-decoded before tokenization.
+
+Those are the default exact-token rules. Select `DatabaseDriver::full_text()` or the saved `database.fullText` option for native database prefixes, stemming and blank-query browsing. See [application integration](application-integration.md) for backend-specific behavior.
 
 ## Command line
 
@@ -73,8 +75,12 @@ cargo run --locked -- --index blog crawl https://your-site.example \
 cargo run --locked -- --index blog query 'rust database' --limit 40
 ```
 
-`crawl` creates the tables if needed. `query` does not change the database. Each result prints `score`, a tab, and the URL. Use `--allow-private-networks` only for a disposable local site. CLI failures exit nonzero. Queueing, scheduling, and job-level timeouts belong to the application; call the same async `crawl` method from its job.
+The standalone `spatie-site-search` binary retains these connection-only commands. `crawl` creates the search storage tables if needed. `query` does not change the database. Each result prints `score`, a tab, and the URL. Use `--allow-private-networks` only for a disposable local site. CLI failures exit nonzero. For saved indexes and native queued jobs, use the [application integration](application-integration.md).
 
 ## Integrate URL hits with posts
 
-`Hit` exposes `id`, `url`, `title`, `content`, and `score`. The database index returns one result per canonical URL. It does not depend on your models. Extract numeric post IDs from URL paths, retain the first hit per post ID, and load posts in that order. A URL hit's ID is a SHA-256 hash scoped to its index, not a post primary key. The requested hit limit applies before this application-specific filtering.
+`Hit` exposes `id`, `document`, and `score`. Document fields such as `url`, `title`, `content`, `h1`, `description`, `entries`, `extra`, and `date_modified_timestamp` are also accessible through dereferencing. `title()` falls back to H1, `url_with_anchor(query)` links to a matching section, and `highlighted_snippet(query, max_words)` returns escaped text with package-generated `<em>` markup.
+
+The database index returns one result per canonical URL. It does not depend on your application models. Extract numeric post IDs from URL paths, retain the first hit per post ID, and load posts in that order. A URL hit's ID is a SHA-256 hash scoped to its index, not a post primary key. The requested hit limit applies before this application-specific filtering.
+
+Call `search(query, limit, offset, parameters)` for a result window with `total_count`, `limit`, and `offset`. Database and in-memory drivers reject non-empty backend parameters. Meilisearch forwards them, while explicit query, limit and offset arguments take precedence.

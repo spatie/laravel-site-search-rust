@@ -3,9 +3,14 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-site-search-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-site-search-rust/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/spatie/laravel-site-search-rust/blob/main/LICENSE.md)
 
-Private package. Do not publish or make this repository public without approval.
+Crawl server-rendered HTML and search ranked page results. Register saved indexes, native crawl jobs, commands and lifecycle events in your application, or use an explicit database connection directly.
 
-Crawl server-rendered HTML, remove navigation and other excluded content, and search a persistent database index. Search returns ranked URLs rather than application models. Uses `spatie-crawler` 0.2.2 and `laravel-rust` 0.1.0 without replacement framework types.
+- Crawl with `spatie-crawler` 0.2.2 and custom search profiles.
+- Extract titles, headings, descriptions, anchored entries and application metadata.
+- Search SQLite, MySQL, PostgreSQL, shared in-memory indexes or Meilisearch.
+- Opt into native database full-text search with prefixes, stemming and blank-query browsing.
+- Keep the current index available until a successful refresh commits.
+- Use native providers, typed configuration, models, jobs, events and test fakes from `laravel-rust` 0.1.0.
 
 ## Support us
 
@@ -17,16 +22,42 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99 or newer. Use a private checkout as a path dependency:
+Requires Rust 1.99 or newer. Install from Git; this package is not published to crates.io:
 
 ```toml
 [dependencies]
-spatie-site-search = { path = "../laravel-site-search-rust" }
+spatie-laravel-site-search = { git = "https://github.com/spatie/laravel-site-search-rust" }
 ```
 
-SQLite is enabled by default. To share an application's MySQL connection, disable defaults and enable `database-mysql`. PostgreSQL uses `database-postgres`. The package creates only its own `site_search_pages` and `site_search_terms` tables.
+SQLite is enabled by default. For MySQL, disable defaults and enable `database-mysql`. PostgreSQL uses `database-postgres`. Imports remain `spatie_site_search`.
 
 ## Usage
+
+Install the native provider in your application's builder:
+
+```rust
+use spatie_site_search::{service_provider, Config};
+
+let app = laravel::Application::configure()
+    .with_providers(|providers| { providers.add(service_provider()); })
+    .with_config(|config, _| {
+        config.section_mut::<Config>().do_not_crawl_urls.push("/admin*".into());
+    })
+    .create();
+# assert_eq!(app.config().section::<Config>().do_not_crawl_urls, ["/admin*"]);
+```
+
+Run your application's native migrations, then its commands:
+
+- `site-search:create-index blog https://your-site.example` saves an enabled index.
+- `site-search:crawl` dispatches a crawl job for each enabled index.
+- `site-search:crawl --sync` runs the selected jobs inline.
+- `site-search:list` shows saved indexes and their latest crawl status.
+- `site-search:search blog 'rust search' --limit 20 --offset 20` searches a result window.
+
+Use `service_provider_with_job::<YourCrawlJob>()` to replace the native job type and preserve its queue/retry options. See [application integration](docs/application-integration.md) for config, profiles, indexers, events and backend options.
+
+For an explicit connection without provider registration:
 
 ```rust,no_run
 # async fn example() -> spatie_site_search::Result<()> {
@@ -48,9 +79,9 @@ let hits = search.query("rust search", 40).await?;
 
 The crawl example needs a booted application and a site you own. Never point tests at a production site. Local integration tests start disposable HTTP servers and databases instead.
 
-Only a completed crawl with no failed URLs replaces the index. A capped, failed, or cancelled crawl leaves the old index intact. Excluded pages still supply links unless a do-not-crawl rule blocks them. Archived pages can send `site-search-do-not-index` with any value to keep their content out of the next index.
+Only a completed crawl with no failed URLs reaches the driver replacement step. A capped, failed, or cancelled crawl leaves the old index intact. Excluded pages still supply links unless a do-not-crawl rule blocks them. Archived pages can send `site-search-do-not-index` with any value to keep their content out of the next index.
 
-`query` requires every Unicode word in the query. Title occurrences weigh 8 and body occurrences weigh 1, capped at 10 occurrences per field. Results sort by descending score, then URL. There is one hit per canonical URL; query values remain meaningful, parameter order is normalized, and fragments are removed. This is exact-token search without stemming or prefix matching.
+Database and in-memory search require every Unicode word in the query. Title occurrences weigh 8; body and description occurrences weigh 1, capped at 10 occurrences per field. Results sort by descending score, then URL. There is one hit per canonical URL; query values remain meaningful, parameter order is normalized, and fragments are removed. This is exact-token search without stemming or prefix matching. Meilisearch uses its own ranking and search parameters.
 
 Applications own post-ID extraction and deduplication. Parse IDs from `Hit.url`, deduplicate while retaining hit order, load the models, and discard hits whose models no longer exist. `Hit.id` is a stable index/URL hash, not a post ID. The limit applies before application deduplication.
 

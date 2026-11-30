@@ -1,5 +1,5 @@
 [package]
-name = "spatie-site-search"
+name = "spatie-laravel-site-search"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -13,14 +13,27 @@ keywords = ["spatie"]
 categories = ["development-tools"]
 include = ["/src/", "/tests/*.rs", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
+[lib]
+name = "spatie_site_search"
+
+[[bin]]
+name = "spatie-site-search"
+path = "src/main.rs"
+
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
+spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "f5a00d0986f79b9270a9269739f67baa942b23e1", features = ["database"] }
 spatie-crawler = "=0.2.2"
 globset = "0.4"
 scraper = "0.24"
+ego-tree = "0.10"
+uuid = { version = "1", features = ["v4"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 sha2 = "0.10"
 thiserror = "2"
+tracing = "0.1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 url = "2"
 clap = { version = "4", features = ["derive", "env"] }

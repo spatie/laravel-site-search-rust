@@ -14,6 +14,8 @@ concurrency:
 env:
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
+  CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+  GH_TOKEN: ${{ secrets.SPATIE_GITHUB_TOKEN }}
 
 jobs:
   test:
@@ -26,6 +28,9 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
+      - name: Optional GitHub authentication
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -47,7 +52,7 @@ jobs:
       - run: cargo test --locked --all-targets --all-features
       - run: cargo test --locked --doc --all-features
       - run: cargo doc --locked --no-deps --all-features
-      - run: cargo package --locked --allow-dirty
+      - run: cargo package --locked --allow-dirty --list
 
   msrv:
     name: MSRV / 1.99.0
@@ -55,6 +60,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Optional GitHub authentication
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -68,10 +76,16 @@ jobs:
       - run: cargo +1.99.0 test --locked --doc --all-features
 
   databases:
-    name: MySQL and PostgreSQL
+    name: MySQL, PostgreSQL and Meilisearch
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      meilisearch:
+        image: getmeili/meilisearch:v1.59.0
+        env:
+          MEILI_NO_ANALYTICS: 'true'
+          MEILI_ENV: development
+        ports: ['7700:7700']
       mysql:
         image: mysql:8.4
         env:
@@ -95,12 +109,18 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v7
+      - name: Optional GitHub authentication
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked --all-features --test site_search -- --test-threads=1
+      - run: cargo test --locked --all-features --test meilisearch
+        env:
+          SITE_SEARCH_TEST_MEILISEARCH_URL: http://127.0.0.1:7700
+      - run: cargo test --locked --all-features --test site_search --test drivers -- --test-threads=1
         env:
           SITE_SEARCH_TEST_DATABASE_URL: mysql://search:disposable-test@127.0.0.1:3306/search_test
-      - run: cargo test --locked --all-features --test site_search -- --test-threads=1
+      - run: cargo test --locked --all-features --test site_search --test drivers -- --test-threads=1
         env:
           SITE_SEARCH_TEST_DATABASE_URL: postgres://search:disposable-test@127.0.0.1:5432/search_test
 
@@ -110,6 +130,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - name: Optional GitHub authentication
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git
       - uses: dtolnay/rust-toolchain@stable
       - name: Configure template sample
         if: hashFiles('configure.py') != ''

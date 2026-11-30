@@ -1,0 +1,318 @@
+//! Native feature tests adapted from PHP commands, jobs and crawl profiles.
+#![cfg(feature = "database-sqlite")]
+use laravel::{
+    Application,
+    config::Env,
+    container::Inject,
+    model::update,
+    queue::{self, Queueable},
+    testing::MakesConsoleRequests,
+};
+use spatie_crawler::{CrawlerBuilder, HttpFetcher, Page};
+use spatie_site_search::{
+    Config, DefaultIndexer, Document, Indexer, Profiles, SearchConfig, SearchManager, events::*,
+    jobs::CrawlSiteJob, models::SiteSearchConfig, profiles::SearchProfile,
+};
+use std::{sync::Arc, time::Duration};
+
+#[derive(Debug)]
+struct CustomIndexer;
+impl Indexer for CustomIndexer {
+    fn document(
+        &self,
+        page: &Page,
+        config: &SearchConfig,
+    ) -> spatie_site_search::Result<Option<Document>> {
+        let mut document = DefaultIndexer.document(page, config)?.unwrap();
+        document.url = document.url.replace("/third", "/custom-third");
+        document
+            .extra
+            .insert("category".into(), "documentation".into());
+        Ok(Some(document))
+    }
+}
+
+struct LocalProfile;
+impl SearchProfile for LocalProfile {
+    fn should_crawl(&self, url: &url::Url) -> bool {
+        url.path() != "/blocked"
+    }
+    fn should_index(&self, page: &Page) -> bool {
+        page.url.path() != "/second"
+    }
+    fn configure_crawler(&self, crawler: CrawlerBuilder) -> CrawlerBuilder {
+        crawler
+            .fetcher(
+                HttpFetcher::builder()
+                    .allow_private_networks(true)
+                    .build()
+                    .unwrap(),
+            )
+            .delay(Duration::ZERO)
+            .retries(0)
+    }
+}
+
+struct ThirdOnly;
+impl SearchProfile for ThirdOnly {
+    fn should_index(&self, page: &Page) -> bool {
+        page.url.path() == "/third"
+    }
+    fn configure_crawler(&self, crawler: CrawlerBuilder) -> CrawlerBuilder {
+        LocalProfile.configure_crawler(crawler)
+    }
+}
+
+fn application() -> Application {
+    Application::configure()
+        .replace_env(Env::from_iter([
+            ("APP_ENV", "testing"),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", "sqlite::memory:"),
+            ("CACHE_STORE", "memory"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("SITE_SEARCH_PROFILE", "local"),
+        ]))
+        .with_providers(|providers| {
+            providers.add(spatie_site_search::service_provider());
+        })
+        .with_config(|config, _| {
+            config.section_mut::<Config>().default_indexer = Arc::new(CustomIndexer);
+        })
+        .with_services(|services| {
+            let mut profiles = Profiles::default();
+            profiles.add("local", LocalProfile);
+            profiles.add("third", ThirdOnly);
+            services.instance(profiles);
+        })
+        .refresh_database()
+        .create()
+}
+
+struct Site {
+    url: String,
+    task: tokio::task::JoinHandle<()>,
+}
+impl Drop for Site {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+async fn site() -> Site {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let router = axum::Router::new().route("/failing", axum::routing::get(|| async {
+        (axum::http::StatusCode::SERVICE_UNAVAILABLE, "unavailable")
+    })).fallback(|uri: axum::http::Uri| async move {
+        match uri.path() {
+            "/robots.txt" => axum::response::Html("User-agent: *\nAllow: /"),
+            "/" => axum::response::Html("<title>First</title><body>searchword<a href='/second'>next</a><a href='/blocked'>blocked</a></body>"),
+            "/second" => axum::response::Html("<body>excludedword<a href='/third'>third</a></body>"),
+            "/third" => axum::response::Html("<title>Third</title><body>searchword</body>"),
+            _ => axum::response::Html("<body>forbiddenword</body>"),
+        }
+    });
+    let task = tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    });
+    Site { url, task }
+}
+
+#[laravel::test(app = application)]
+async fn native_job_reloads_model_uses_overrides_and_dispatches_lifecycle(app: Application) {
+    let site = site().await;
+    let mut model = SiteSearchConfig::create_index("docs", "https://stale.example.test")
+        .await
+        .unwrap();
+    let job = CrawlSiteJob::from(model.id);
+    update!(model {
+        crawl_url: site.url.as_str(),
+        extra: r#"{"database":{"fullText":true}}"#
+    })
+    .await
+    .unwrap();
+    let events = laravel::event::fake();
+    queue::dispatch_sync(job).await.unwrap();
+    let search = app.resolve::<SearchManager>().await;
+    let results = search
+        .search("docs", "searchw", 1, 1, &Default::default())
+        .await
+        .unwrap();
+    assert_eq!(results.total_count, 2);
+    assert!(results.hits[0].url.ends_with("/custom-third"));
+    assert_eq!(results.hits[0].extra["category"], "documentation");
+    assert!(
+        search
+            .search(
+                "docs",
+                "excludedword forbiddenword",
+                10,
+                0,
+                &Default::default()
+            )
+            .await
+            .unwrap()
+            .hits
+            .is_empty()
+    );
+    events
+        .assert_dispatched_times::<IndexingStarted>(1)
+        .assert_dispatched_times::<IndexedUrl>(2)
+        .assert_dispatched_where::<IndexedUrl>(|event| {
+            event.url.ends_with("/custom-third") && event.page.status == 200
+        })
+        .assert_dispatched_where::<CrawlFinished>(|event| {
+            event.indexed == 2 && event.failed == 0 && event.progress.discovered == 3
+        })
+        .assert_dispatched_times::<NewIndexCreated>(1)
+        .assert_dispatched_where::<IndexingEnded>(|event| event.indexed == 2)
+        .assert_not_dispatched::<FailedToCrawlUrl>();
+    let model = SiteSearchConfig::find_or_fail(model.id).await.unwrap();
+    assert_eq!(model.number_of_urls_indexed, 2);
+    assert_eq!((model.urls_found, model.urls_failed), (3, 0));
+    assert_eq!(model.finish_reason.as_deref(), Some("completed"));
+    assert!(model.crawling_started_at.is_some() && model.crawling_ended_at.is_some());
+}
+
+#[laravel::test(app = application)]
+async fn failed_managed_refresh_records_failure_without_replacing_searchable_pages(
+    app: Application,
+) {
+    let site = site().await;
+    let mut model = SiteSearchConfig::create_index("failure", &site.url)
+        .await
+        .unwrap();
+    let search = app.resolve::<SearchManager>().await;
+    search.crawl(model.id).await.unwrap();
+    update!(model {
+        crawl_url: format!("{}/failing", site.url)
+    })
+    .await
+    .unwrap();
+    let events = laravel::event::fake();
+    assert!(search.crawl(model.id).await.is_err());
+    events
+        .assert_dispatched_times::<FailedToCrawlUrl>(1)
+        .assert_dispatched_where::<CrawlFinished>(|event| event.failed == 1)
+        .assert_not_dispatched::<NewIndexCreated>()
+        .assert_not_dispatched::<IndexingEnded>();
+    let saved = SiteSearchConfig::find_or_fail(model.id).await.unwrap();
+    assert_eq!(saved.number_of_urls_indexed, 2);
+    assert_eq!(saved.urls_failed, 1);
+    assert!(saved.crawling_ended_at.is_some());
+    assert_ne!(saved.finish_reason.as_deref(), Some("completed"));
+    assert_eq!(
+        search
+            .search("failure", "searchword", 10, 0, &Default::default())
+            .await
+            .unwrap()
+            .total_count,
+        2
+    );
+}
+
+#[laravel::test(app = application)]
+async fn sync_command_uses_saved_driver_and_profile_overrides(app: Application) {
+    let site = site().await;
+    let mut model = SiteSearchConfig::create_index("memory", &site.url)
+        .await
+        .unwrap();
+    update!(model {
+        driver: Some("array"),
+        profile: Some("third")
+    })
+    .await
+    .unwrap();
+    app.command("site-search:crawl --sync")
+        .await
+        .assert_successful();
+    app.command("site-search:search memory searchword --limit 1")
+        .await
+        .assert_successful()
+        .assert_output_contains("custom-third");
+    app.command("site-search:list")
+        .await
+        .assert_successful()
+        .assert_output_contains("indexed=1 found=4 failed=0");
+    let database = app.resolve::<laravel::db::DatabaseManager>().await;
+    let count = database
+        .default_connection()
+        .unwrap()
+        .query("SELECT COUNT(*) FROM site_search_pages")
+        .scalar::<i64>()
+        .await
+        .unwrap();
+    assert_eq!(count, Some(0));
+    let saved = SiteSearchConfig::find_or_fail(model.id).await.unwrap();
+    assert_eq!(saved.number_of_urls_indexed, 1);
+}
+
+#[laravel::test(app = application)]
+async fn commands_validate_create_list_and_dispatch_only_enabled_indexes(app: Application) {
+    app.command("site-search:create-index docs https://example.test")
+        .await
+        .assert_successful();
+    app.command("site-search:create-index bad file:///etc/passwd")
+        .await
+        .assert_exit_code(1);
+    let mut disabled = SiteSearchConfig::create_index("disabled", "https://example.test")
+        .await
+        .unwrap();
+    update!(disabled { enabled: false }).await.unwrap();
+    app.command("site-search:list")
+        .await
+        .assert_successful()
+        .assert_output_contains("waiting on first crawl");
+    let jobs = queue::fake();
+    app.command("site-search:crawl").await.assert_successful();
+    jobs.assert_pushed_times::<CrawlSiteJob>(1)
+        .assert_pushed_where::<CrawlSiteJob>(|job| job.config_id != disabled.id);
+}
+
+#[derive(Debug, Queueable)]
+struct CustomCrawl {
+    id: i64,
+}
+impl From<i64> for CustomCrawl {
+    fn from(id: i64) -> Self {
+        Self { id }
+    }
+}
+#[queue::job(queue = "custom-crawls", tries = 4)]
+impl CustomCrawl {
+    async fn handle(self, search: Inject<SearchManager>) -> laravel::Result<()> {
+        search.crawl(self.id).await?;
+        Ok(())
+    }
+}
+fn custom_job_application() -> Application {
+    Application::configure()
+        .replace_env(Env::from_iter([
+            ("APP_ENV", "testing"),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", "sqlite::memory:"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("SITE_SEARCH_QUEUE_CONNECTION", "sync"),
+        ]))
+        .with_providers(|providers| {
+            providers.add(spatie_site_search::service_provider_with_job::<CustomCrawl>());
+        })
+        .refresh_database()
+        .create()
+}
+#[laravel::test(app = custom_job_application)]
+async fn provider_selected_custom_job_keeps_its_native_queue_and_connection_options(
+    app: Application,
+) {
+    let model = SiteSearchConfig::create_index("custom", "https://example.test")
+        .await
+        .unwrap();
+    let jobs = queue::fake();
+    app.command("site-search:crawl").await.assert_successful();
+    jobs.assert_not_pushed::<CrawlSiteJob>()
+        .assert_pushed_times::<CustomCrawl>(1)
+        .assert_pushed_where::<CustomCrawl>(|job| {
+            job.id == model.id && job.queue() == "custom-crawls" && job.connection() == "sync"
+        });
+    assert_eq!(<CustomCrawl as queue::Job>::options().tries, Some(4));
+}
