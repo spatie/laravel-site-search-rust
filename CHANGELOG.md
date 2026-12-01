@@ -4,7 +4,9 @@ All notable changes to `spatie-site-search` will be documented in this file.
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-01
+## 0.1.1 - 2026-12-01
+
+This patch includes API and setup changes. See [upgrading from 0.1.0](docs/installation-and-setup.md#upgrading-from-010) before updating.
 
 - Make database drivers opt-in. Enable `database-sqlite`, `database-mysql` or `database-postgres`, or select a driver on the application's Laravel dependency.
 - Use a dedicated native Laravel HTTP client for Meilisearch, supporting HTTP fakes and framework logging/tracing. Requests no longer follow redirects or retry writes automatically.
