@@ -3,11 +3,11 @@ name = "spatie-laravel-site-search"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-publish = false
 authors = ["Freek Van der Herten <freek@spatie.be>"]
 description = "Search the rendered pages of your site"
 license = "MIT"
 repository = "https://github.com/spatie/laravel-site-search-rust"
+documentation = "https://docs.rs/spatie-laravel-site-search"
 readme = "README.md"
 keywords = ["spatie"]
 categories = ["development-tools"]
@@ -22,7 +22,7 @@ path = "src/main.rs"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
-spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "f6bd3392e3376617a7835b898d9b4daeae54bf55", features = ["database"] }
+spatie-laravel-package-tools = { version = "0.1.0", features = ["database"] }
 spatie-crawler = "=0.2.2"
 globset = "0.4"
 scraper = "0.24"
