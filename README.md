@@ -57,6 +57,8 @@ Run your application's native migrations, then its commands:
 
 Use `service_provider_with_job::<YourCrawlJob>()` to replace the native job type and preserve its queue/retry options. See [application integration](docs/application-integration.md) for config, profiles, indexers, events and backend options.
 
+If the application already owns `site-search:crawl`, set `config.section_mut::<Config>().register_crawl_command = false` in `with_config`. This keeps its command intact without disabling the package's services or other commands. Native command names are static; an application command can choose its own name and call `SearchManager::crawl`.
+
 For an explicit connection without provider registration:
 
 ```rust,no_run
@@ -79,13 +81,21 @@ let hits = search.query("rust search", 40).await?;
 
 The crawl example needs a booted application and a site you own. Never point tests at a production site. Local integration tests start disposable HTTP servers and databases instead.
 
-Only a completed crawl with no failed URLs reaches the driver replacement step. A capped, failed, or cancelled crawl leaves the old index intact. Excluded pages still supply links unless a do-not-crawl rule blocks them. Archived pages can send `site-search-do-not-index` with any value to keep their content out of the next index.
+- Only a completed crawl with no failed URLs replaces the index. A capped, failed or cancelled crawl leaves the old index intact.
+- Excluded pages still supply links unless a do-not-crawl rule blocks them.
+- Archived pages can send `site-search-do-not-index` with any value to keep their content out of the next index.
+- Match typed `Error` variants for invalid configuration, busy indexes and incomplete crawls. Managed crawls retain the original error and its counters.
 
 Database and in-memory search require every Unicode word in the query. Title occurrences weigh 8; body and description occurrences weigh 1, capped at 10 occurrences per field. Results sort by descending score, then URL. There is one hit per canonical URL; query values remain meaningful, parameter order is normalized, and fragments are removed. This is exact-token search without stemming or prefix matching. Meilisearch uses its own ranking and search parameters.
 
 Applications own post-ID extraction and deduplication. Parse IDs from `Hit.url`, deduplicate while retaining hit order, load the models, and discard hits whose models no longer exist. `Hit.id` is a stable index/URL hash, not a post ID. The limit applies before application deduplication.
 
-See the [usage guide](https://github.com/spatie/laravel-site-search-rust/blob/main/docs/usage.md).
+## Guides
+
+- [Installation and database features](docs/installation-and-setup.md)
+- [Crawl rules, searching and the standalone CLI](docs/usage.md)
+- [Providers, command conflicts, profiles, jobs and errors](docs/application-integration.md)
+- [Tests and quality checks](docs/testing.md)
 
 ## Testing
 

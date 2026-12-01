@@ -15,6 +15,13 @@ pub struct MeiliSearchDriver {
     settings: Map<String, Value>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Stats {
+    number_of_documents: usize,
+    is_indexing: bool,
+}
+
 impl std::fmt::Debug for MeiliSearchDriver {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MeiliSearchDriver").finish_non_exhaustive()
@@ -23,23 +30,24 @@ impl std::fmt::Debug for MeiliSearchDriver {
 
 impl MeiliSearchDriver {
     /// Use an explicit endpoint, optional API key and index settings.
+    ///
+    /// # Errors
+    /// Returns URL, endpoint or settings errors for invalid configuration, or an
+    /// HTTP error if the client cannot be constructed. Does not contact the server.
     pub fn new(url: &str, key: Option<String>, settings: Value) -> Result<Self> {
-        let url = Url::parse(url).map_err(|e| Error::Configuration(e.to_string()))?;
+        let url = Url::parse(url)?;
         if !matches!(url.scheme(), "http" | "https")
+            || url.host_str().is_none()
             || !url.username().is_empty()
             || url.password().is_some()
             || url.query().is_some()
             || url.fragment().is_some()
         {
-            return Err(Error::Configuration(
-                "expected an HTTP(S) Meilisearch endpoint without credentials, query or fragment"
-                    .into(),
-            ));
+            return Err(Error::InvalidEndpoint);
         }
-        let settings = settings
-            .as_object()
-            .cloned()
-            .ok_or_else(|| Error::Configuration("Meilisearch settings must be an object".into()))?;
+        let Value::Object(settings) = settings else {
+            return Err(Error::InvalidSettings);
+        };
         Ok(Self {
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(30))
@@ -98,18 +106,18 @@ impl MeiliSearchDriver {
                     .await?;
                 match status["status"].as_str() {
                     Some("succeeded") => return Ok(()),
-                    Some("failed" | "canceled") => {
-                        return Err(Error::Backend(format!(
-                            "Meilisearch task {} {}",
-                            task.task_uid, status["status"]
-                        )));
+                    Some(status @ ("failed" | "canceled")) => {
+                        return Err(Error::TaskFailed {
+                            id: task.task_uid,
+                            status: status.to_owned(),
+                        });
                     }
                     _ => tokio::time::sleep(Duration::from_millis(25)).await,
                 }
             }
         })
         .await
-        .map_err(|_| Error::Backend("Meilisearch task timed out".into()))?
+        .map_err(Error::TaskTimeout)?
     }
 }
 
@@ -251,27 +259,22 @@ impl Driver for MeiliSearchDriver {
     }
     async fn document_count(&self, index: &str) -> Result<usize> {
         crate::index::validate_name(index)?;
-        let value: Value = self
+        let stats: Stats = self
             .request(Method::GET, &format!("indexes/{index}/stats"), None)
             .await?
             .error_for_status()?
             .json()
             .await?;
-        value["numberOfDocuments"]
-            .as_u64()
-            .map(|n| n as usize)
-            .ok_or_else(|| Error::Backend("invalid Meilisearch stats response".into()))
+        Ok(stats.number_of_documents)
     }
     async fn is_processing(&self, index: &str) -> Result<bool> {
         crate::index::validate_name(index)?;
-        let value: Value = self
+        let stats: Stats = self
             .request(Method::GET, &format!("indexes/{index}/stats"), None)
             .await?
             .error_for_status()?
             .json()
             .await?;
-        value["isIndexing"]
-            .as_bool()
-            .ok_or_else(|| Error::Backend("invalid Meilisearch stats response".into()))
+        Ok(stats.is_indexing)
     }
 }

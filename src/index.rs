@@ -1,47 +1,14 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use laravel::db::AnyConnection;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use spatie_crawler::{CrawlEvent, Crawler, CrawlerBuilder, FinishReason};
 
 use crate::{
-    Document, Error, Result, SearchConfig,
+    Error, Hit, Result, SearchConfig, SearchResults,
     drivers::{DatabaseDriver, Driver},
     profiles::{DefaultSearchProfile, SearchProfile},
 };
-
-/// A ranked page hit. IDs are stable hashes, not application model IDs.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Hit {
-    /// Stable index/URL key.
-    pub id: String,
-    /// Extracted page and application metadata.
-    #[serde(flatten)]
-    pub document: Document,
-    /// Higher values rank first.
-    pub score: f64,
-}
-
-impl std::ops::Deref for Hit {
-    type Target = Document;
-    fn deref(&self) -> &Self::Target {
-        &self.document
-    }
-}
-
-/// Ranked results and pagination metadata.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SearchResults {
-    /// The selected result window.
-    pub hits: Vec<Hit>,
-    /// Number of matching pages before pagination.
-    pub total_count: usize,
-    /// Requested maximum number of hits.
-    pub limit: usize,
-    /// Requested number of skipped hits.
-    pub offset: usize,
-}
 
 /// Successful refresh statistics, with the Rust crawler's progress snapshot.
 #[derive(Clone, Debug)]
@@ -54,6 +21,7 @@ pub struct CrawlReport {
 
 /// Crawl orchestration over an application-selected driver and profile.
 #[derive(Clone, Debug)]
+#[must_use]
 pub struct SiteSearch<D = DatabaseDriver, P = DefaultSearchProfile> {
     pub(crate) driver: D,
     pub(crate) name: String,
@@ -63,11 +31,17 @@ pub struct SiteSearch<D = DatabaseDriver, P = DefaultSearchProfile> {
 
 impl SiteSearch {
     /// Select a persistent database index.
+    ///
+    /// # Errors
+    /// Returns [`Error::InvalidIndexName`] for an invalid name. Does not query storage.
     pub fn new(connection: AnyConnection, name: &str) -> Result<Self> {
         Self::with_driver(DatabaseDriver::new(connection), name)
     }
 
     /// Create storage during explicit application setup, never during searches.
+    ///
+    /// # Errors
+    /// Propagates database migration failures.
     pub async fn migrate(&self) -> Result<()> {
         self.driver.migrate().await
     }
@@ -75,6 +49,9 @@ impl SiteSearch {
 
 impl<D: Driver> SiteSearch<D> {
     /// Use an application-owned search backend.
+    ///
+    /// # Errors
+    /// Returns [`Error::InvalidIndexName`] for an invalid name. Does not call the driver.
     pub fn with_driver(driver: D, name: &str) -> Result<Self> {
         validate_name(name)?;
         Ok(Self {
@@ -110,6 +87,10 @@ impl<D: Driver, P: SearchProfile> SiteSearch<D, P> {
 
     /// Crawl and replace only after a complete, failure-free crawl. Failed or
     /// capped crawls leave the old index intact. Pages are staged in memory.
+    ///
+    /// # Errors
+    /// Returns [`Error::IncompleteCrawl`] for a failed or capped crawl. Propagates
+    /// crawler setup, extraction and driver replacement errors.
     pub async fn crawl(
         &self,
         config: SearchConfig,
@@ -120,6 +101,10 @@ impl<D: Driver, P: SearchProfile> SiteSearch<D, P> {
 
     /// Crawl within an application and dispatch native lifecycle events.
     /// Event listener failures propagate to the caller.
+    ///
+    /// # Errors
+    /// Fails as [`Self::crawl`] does, or when an event listener fails. Listener
+    /// failures after replacement cannot undo the committed index.
     pub async fn crawl_with_events(
         &self,
         config: SearchConfig,
@@ -277,6 +262,9 @@ impl<D: Driver, P: SearchProfile> SiteSearch<D, P> {
     }
 
     /// Search an exact-token ranked result window without backend parameters.
+    ///
+    /// # Errors
+    /// Propagates query validation and backend search failures.
     pub async fn query(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
         Ok(self
             .search(query, limit, 0, &serde_json::Map::new())
@@ -286,6 +274,10 @@ impl<D: Driver, P: SearchProfile> SiteSearch<D, P> {
 
     /// Search with pagination and backend-specific parameters. Database and
     /// in-memory drivers reject unsupported parameters instead of ignoring them.
+    ///
+    /// # Errors
+    /// Propagates query validation and backend search failures. Exact-token drivers
+    /// reject more than 32 distinct tokens or non-empty backend parameters.
     pub async fn search(
         &self,
         query: &str,
@@ -306,9 +298,7 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
     {
-        return Err(Error::Configuration(
-            "index name must contain 1–100 ASCII letters, digits, underscores or hyphens".into(),
-        ));
+        return Err(Error::InvalidIndexName);
     }
     Ok(())
 }

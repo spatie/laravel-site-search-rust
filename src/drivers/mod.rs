@@ -50,15 +50,11 @@ pub(crate) fn query_tokens(
     parameters: &Map<String, Value>,
 ) -> Result<BTreeSet<String>> {
     if !parameters.is_empty() {
-        return Err(Error::Configuration(
-            "this driver does not support search parameters".into(),
-        ));
+        return Err(Error::UnsupportedParameters);
     }
     let tokens: BTreeSet<_> = tokens(query).collect();
     if tokens.len() > 32 {
-        return Err(Error::Configuration(
-            "search accepts at most 32 distinct tokens".into(),
-        ));
+        return Err(Error::TooManyTokens);
     }
     Ok(tokens)
 }

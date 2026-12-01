@@ -1,6 +1,6 @@
 //! Native database full-text indexes, kept in the page replacement transaction.
 use super::{database::Row, query_tokens};
-use crate::{Error, Hit, Result, SearchResults};
+use crate::{Hit, Result, SearchResults};
 use laravel::db::{self, AnyConnection};
 use serde_json::{Map, Value};
 
@@ -51,8 +51,8 @@ pub(super) async fn search(
     if terms.is_empty() && !query.trim().is_empty() {
         return Ok(result);
     }
-    let limit = i64::try_from(limit).map_err(|e| Error::Configuration(e.to_string()))?;
-    let offset = i64::try_from(offset).map_err(|e| Error::Configuration(e.to_string()))?;
+    let limit = i64::try_from(limit)?;
+    let offset = i64::try_from(offset)?;
     let (total, rows) = if terms.is_empty() {
         let total = db::query!(
             connection,

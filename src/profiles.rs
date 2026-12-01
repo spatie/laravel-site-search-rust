@@ -14,6 +14,9 @@ pub trait SearchProfile: Send + Sync + 'static {
         true
     }
     /// Choose or call a custom indexer; `None` skips the response.
+    ///
+    /// # Errors
+    /// Propagates indexer failures, stopping the crawl before replacement.
     fn document(
         &self,
         page: &Page,

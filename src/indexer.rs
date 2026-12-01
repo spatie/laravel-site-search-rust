@@ -41,6 +41,9 @@ pub struct Document {
 /// Convert a crawled response into an indexed document, or skip it.
 pub trait Indexer: Send + Sync + std::fmt::Debug + 'static {
     /// Extract content. Returning `None` skips indexing without stopping discovery.
+    ///
+    /// # Errors
+    /// Return an error to stop the crawl without replacing the index.
     fn document(&self, page: &Page, config: &SearchConfig) -> Result<Option<Document>>;
 }
 
@@ -57,9 +60,11 @@ impl Indexer for DefaultIndexer {
 
 impl DefaultIndexer {
     /// Extract HTML directly, useful for previews and deterministic tests.
+    ///
+    /// # Errors
+    /// Returns [`crate::Error::Url`] if the document URL cannot be parsed.
     pub fn html(&self, url: &str, html: &str, config: &SearchConfig) -> Result<Document> {
-        let mut url =
-            url::Url::parse(url).map_err(|error| crate::Error::Configuration(error.to_string()))?;
+        let mut url = url::Url::parse(url)?;
         url.set_fragment(None);
         // Preserve duplicate-key ordering while normalizing distinct query keys.
         let mut pairs: Vec<_> = url
@@ -99,7 +104,7 @@ impl DefaultIndexer {
                 .filter_map(ElementRef::wrap)
                 .find(|element| element.value().name() == tag && visible(**element))
         };
-        let mut title = first("title").map(text).unwrap_or_default();
+        let mut title = first("title").map_or_else(String::new, text);
         for suffix in &config.title_suffixes {
             if let Some(clean) = title.strip_suffix(suffix) {
                 title = clean.trim().into();
@@ -150,7 +155,7 @@ impl DefaultIndexer {
             title,
             h1: first("h1").map(text),
             description,
-            content: body.map(text).unwrap_or_default(),
+            content: body.map_or_else(String::new, text),
             entries,
             date_modified_timestamp: None,
             extra: Default::default(),

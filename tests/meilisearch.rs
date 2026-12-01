@@ -49,7 +49,19 @@ async fn remote_tasks_filters_swaps_and_failed_refresh_preserve_the_active_index
     assert_eq!(results.hits[0].extra["category"], "guide");
     let invalid =
         MeiliSearchDriver::new(&url, None, json!({"filterableAttributes": true})).unwrap();
-    assert!(invalid.replace(&index, &pages[..1]).await.is_err());
+    assert!(matches!(
+        invalid.replace(&index, &pages[..1]).await,
+        Err(spatie_site_search::Error::Http(error))
+            if error.status() == Some(reqwest::StatusCode::BAD_REQUEST)
+    ));
+    let invalid_document = Hit {
+        id: "invalid id".into(),
+        ..pages[0].clone()
+    };
+    assert!(matches!(
+        driver.replace(&index, &[invalid_document]).await,
+        Err(spatie_site_search::Error::TaskFailed { status, .. }) if status == "failed"
+    ));
     assert_eq!(driver.document_count(&index).await.unwrap(), 3);
     driver.replace(&index, &pages[..1]).await.unwrap();
     assert_eq!(driver.document_count(&index).await.unwrap(), 1);

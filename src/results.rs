@@ -1,5 +1,38 @@
-use crate::{Hit, drivers::tokens};
+use crate::{Document, drivers::tokens};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+
+/// A ranked page hit. IDs are stable hashes, not application model IDs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hit {
+    /// Stable index/URL key.
+    pub id: String,
+    /// Extracted page and application metadata.
+    #[serde(flatten)]
+    pub document: Document,
+    /// Higher values rank first.
+    pub score: f64,
+}
+
+impl std::ops::Deref for Hit {
+    type Target = Document;
+    fn deref(&self) -> &Self::Target {
+        &self.document
+    }
+}
+
+/// Ranked results and pagination metadata.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SearchResults {
+    /// The selected result window.
+    pub hits: Vec<Hit>,
+    /// Number of matching pages before pagination.
+    pub total_count: usize,
+    /// Requested maximum number of hits.
+    pub limit: usize,
+    /// Requested number of skipped hits.
+    pub offset: usize,
+}
 
 impl Hit {
     /// Page title, falling back to the first H1 when no title exists.

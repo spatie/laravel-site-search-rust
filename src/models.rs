@@ -34,6 +34,9 @@ pub struct SiteSearchConfig {
 
 impl SiteSearchConfig {
     /// Validate and persist a new enabled index with default driver and profile.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid index name or crawl URL, or a failed insert.
     pub async fn create_index(name: &str, url: &str) -> crate::Result<Self> {
         crate::index::validate_name(name)?;
         let _ = crate::SearchConfig::new(url)?;

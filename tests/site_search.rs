@@ -453,29 +453,26 @@ async fn redirects_cannot_escape_origin_even_when_callback_requests_external_sco
 
 #[test]
 fn invalid_configuration_fails_before_crawling() {
-    for url in [
-        "file:///etc/passwd",
-        "https://user:pass@example.test",
-        "not a url",
-    ] {
-        assert!(SearchConfig::new(url).is_err());
+    for url in ["file:///etc/passwd", "https://user:pass@example.test"] {
+        assert!(matches!(SearchConfig::new(url), Err(Error::InvalidSiteUrl)));
     }
-    assert!(
+    assert!(matches!(SearchConfig::new("not a url"), Err(Error::Url(_))));
+    assert!(matches!(
         SearchConfig::new("https://example.test")
             .unwrap()
-            .ignore_selectors(["["])
-            .is_err()
-    );
-    assert!(
+            .ignore_selectors(["["]),
+        Err(Error::Selector { selector, .. }) if selector == "["
+    ));
+    assert!(matches!(
         SearchConfig::new("https://example.test")
             .unwrap()
-            .do_not_crawl(["["])
-            .is_err()
-    );
-    assert!(
+            .do_not_crawl(["["]),
+        Err(Error::Glob(_))
+    ));
+    assert!(matches!(
         SearchConfig::new("https://example.test")
             .unwrap()
-            .no_index_headers(["bad\nheader"])
-            .is_err()
-    );
+            .no_index_headers(["bad\nheader"]),
+        Err(Error::InvalidHeader(name)) if name == "bad\nheader"
+    ));
 }

@@ -20,10 +20,12 @@ pub fn service_provider_with_job<J: Job + From<i64>>() -> impl ServiceProvider {
         })
         .migrations(laravel::db::migrations!("src/migrations"))
         .command::<commands::CreateIndex>()
-        .command::<commands::Crawl>()
         .command::<commands::List>()
         .command::<commands::Search>()
         .register(|app| {
+            if app.config().section::<Config>().register_crawl_command {
+                app.commands().add::<commands::Crawl>();
+            }
             app.instance(Profiles::default());
             app.instance(CrawlDispatcher::new::<J>(app.config().section::<Config>()));
             app.singleton(|app| async move {

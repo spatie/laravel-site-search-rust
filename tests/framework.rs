@@ -205,7 +205,10 @@ async fn failed_managed_refresh_records_failure_without_replacing_searchable_pag
     .await
     .unwrap();
     let events = laravel::event::fake();
-    assert!(search.crawl(model.id).await.is_err());
+    assert!(matches!(
+        search.crawl(model.id).await,
+        Err(spatie_site_search::Error::IncompleteCrawl { failed: 1, .. })
+    ));
     events
         .assert_dispatched_times::<FailedToCrawlUrl>(1)
         .assert_dispatched_where::<CrawlFinished>(|event| event.failed == 1)
@@ -334,4 +337,70 @@ async fn provider_selected_custom_job_keeps_its_native_queue_and_connection_opti
             job.id == model.id && job.queue() == "custom-crawls" && job.connection() == "sync"
         });
     assert_eq!(<CustomCrawl as queue::Job>::options().tries, Some(4));
+}
+
+#[derive(Debug, laravel::console::clap::Parser)]
+#[command(name = "site-search:crawl")]
+struct ApplicationCrawl;
+
+#[laravel::console::command]
+impl ApplicationCrawl {
+    async fn handle(self, console: &mut laravel::console::Console) {
+        console.line("Application crawl command");
+    }
+}
+
+fn application_with_own_crawl_command() -> Application {
+    Application::configure()
+        .with_providers(|providers| {
+            providers.add(
+                spatie_package_tools::Package::new("application").command::<ApplicationCrawl>(),
+            );
+            providers.add(spatie_site_search::service_provider());
+        })
+        .with_config(|config, _| {
+            config.section_mut::<Config>().register_crawl_command = false;
+        })
+        .create()
+}
+
+#[laravel::test(app = application_with_own_crawl_command)]
+async fn the_crawl_command_can_be_disabled_without_replacing_the_application_command(
+    app: Application,
+) {
+    app.command("site-search:crawl")
+        .await
+        .assert_successful()
+        .assert_output_contains("Application crawl command");
+    let commands = laravel::console::commands();
+    for name in [
+        "site-search:create-index",
+        "site-search:list",
+        "site-search:search",
+    ] {
+        assert!(commands.find_subcommand(name).is_some(), "missing {name}");
+    }
+}
+
+#[laravel::test(app = application)]
+async fn a_busy_crawl_returns_the_saved_index_id_without_starting_another_crawl(app: Application) {
+    let model = SiteSearchConfig::create_index("busy", "https://example.test")
+        .await
+        .unwrap();
+    let lock = laravel::cache::lock(
+        &format!("site-search:crawl:{}", model.id),
+        std::time::Duration::from_secs(60),
+    )
+    .unwrap();
+    assert!(lock.acquire().await.unwrap());
+    let error = app
+        .resolve::<SearchManager>()
+        .await
+        .crawl(model.id)
+        .await
+        .unwrap_err();
+    lock.release().await.unwrap();
+    assert!(matches!(error, spatie_site_search::Error::AlreadyCrawling(id) if id == model.id));
+    let saved = SiteSearchConfig::find_or_fail(model.id).await.unwrap();
+    assert!(saved.crawling_started_at.is_none());
 }

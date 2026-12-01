@@ -17,8 +17,31 @@ The typed `spatie_site_search::Config` section provides:
 - `ignore_content_by_css_selector`: additional excluded HTML subtrees.
 - `do_not_index_content_headers`: additional response-header names that suppress indexing.
 - `queue` and `queue_connection`: optional native dispatch overrides, from `SITE_SEARCH_QUEUE` and `SITE_SEARCH_QUEUE_CONNECTION`.
+- `register_crawl_command`: defaults to `true`; set to `false` if your application owns `site-search:crawl`.
 
 Without queue overrides, each selected job keeps its own native options. A shared cache store is required for crawl locks across multiple worker processes. The lock lasts one hour; the default job timeout is 35 minutes and the crawler limit is 30 minutes. Custom jobs must keep their runtime below the lock lifetime.
+
+## Keep an application's crawl command
+
+- Command names come from native clap definitions, not runtime configuration.
+- Disable only the package's crawl command when the application already has one. Other commands, migrations, jobs and services remain registered.
+- Call `SearchManager::crawl(id)` or dispatch `CrawlSiteJob::from(id)` from the application command. A custom command can also use a different clap name.
+
+```rust
+use spatie_site_search::{Config, service_provider};
+
+let app = laravel::Application::configure()
+    .with_providers(|providers| { providers.add(service_provider()); })
+    .with_config(|config, _| {
+        config.section_mut::<Config>().register_crawl_command = false;
+    })
+    .create();
+# laravel::testing::__run(app.scope(async || {
+# let commands = laravel::console::commands();
+# assert!(commands.find_subcommand("site-search:crawl").is_none());
+# assert!(commands.find_subcommand("site-search:list").is_some());
+# }));
+```
 
 ## Saved indexes
 
@@ -127,3 +150,22 @@ Use native event listeners or `laravel::event::fake()` in tests. Direct crawls a
 `SearchManager::search` resolves the saved driver and returns `SearchResults` with hits, total count, limit and offset. `SiteSearch::search` supports the same result window for explicit drivers. Database search defaults to the existing exact-token ranking unless full-text mode is selected. The array driver uses exact tokens. Meilisearch uses its own query grammar and accepts backend search parameters. Its reported total is an estimate.
 
 Drivers expose atomic bulk replacement, deletion, listing, count and processing status. Database replacement is transactional. Meilisearch builds a staging index, waits for tasks and swaps it into place. A network failure while a remote swap is completing has an indeterminate outcome: inspect the remote index before retrying. Cleanup failures are logged and may leave a staging index to remove.
+
+## Handle failures
+
+- Match `Error` variants instead of parsing messages. The enum is non-exhaustive, so include a fallback arm.
+- `IncompleteCrawl` retains its counters through managed crawls. The saved model records the failed attempt while the previous index stays searchable.
+- `AlreadyCrawling(id)` means another worker holds the crawl lock. No second crawl starts.
+- `Framework(error)` retains the native error, including database and event-listener failures. Use its `downcast_ref` or `chain` methods to inspect causes.
+- URL, glob, JSON, HTTP, pagination and timeout variants retain their source errors. CSS selector diagnostics are owned because the parser error borrows its input.
+
+```rust
+use spatie_site_search::{Error, SearchConfig};
+
+match SearchConfig::new("file:///private/site") {
+    Err(Error::InvalidSiteUrl) => println!("Choose an HTTP(S) URL."),
+    Err(error) => return Err(error),
+    Ok(_) => unreachable!("the example URL is not HTTP(S)"),
+}
+# Ok::<(), Error>(())
+```
