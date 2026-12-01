@@ -4,23 +4,24 @@ weight: 3
 ---
 
 - Requires Rust 1.99 or newer and `laravel-rust =0.1.0`.
-- Install version 0.1.0 from crates.io.
+- Install version 0.2.0 from crates.io.
 
 Add the package:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = "0.1.0"
+spatie-laravel-site-search = { version = "0.2.0", features = ["database-sqlite"] }
 ```
 
-SQLite is the default database feature. For MySQL:
+No database driver is enabled by default. Select SQLite as above, or MySQL:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.0", default-features = false, features = ["database-mysql"] }
+spatie-laravel-site-search = { version = "0.2.0", features = ["database-mysql"] }
 ```
 
 - PostgreSQL uses `database-postgres`. Features forward to the framework database drivers.
+- Applications that already enable a driver on `laravel-rust` need no duplicate package feature. The standalone CLI also needs its chosen driver enabled when compiled, for example `cargo run --features database-sqlite -- ...`.
 - Register `service_provider()` and run the application's native migrations to create `site_search_configs`, `site_search_pages`, `site_search_terms`, `site_search_metadata` and `site_search_fulltext`.
 - PostgreSQL also installs the package's text-search configuration and stemming dictionary.
 - The provider registers migrations but never executes them during boot.

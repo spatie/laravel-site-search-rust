@@ -14,7 +14,9 @@ cargo doc --locked --no-deps --all-features
 cargo package --locked --list
 ```
 
-The package inventory check lists the selected source files without publishing. Version 0.1.0 and package-tools 0.1.0 are published on crates.io; `cargo package --locked` verifies a registry archive.
+The package inventory check lists the selected source files without publishing. `cargo package --locked --all-features` verifies a registry archive.
+
+For a focused SQLite test run, pass `--features database-sqlite`. No driver is enabled by default. Laravel database 0.1.0 requires at least one concrete driver to compile; its zero-driver build is an upstream limitation, not a reason to force SQLite on consumers. CI also checks MySQL-only and PostgreSQL-only library builds without dev SQLite feature unification.
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
 

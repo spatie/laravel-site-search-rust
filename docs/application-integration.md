@@ -69,6 +69,36 @@ Direct callers can select `DatabaseDriver::new(connection).full_text()` through 
 
 For Meilisearch, use `extra.meilisearch.url`, optional `apiKey`, and optional `indexSettings`. Do not commit API keys or print the saved backend options. Prefer environment-provided values when saving them. The array backend lives for the lifetime of the manager and is intended for tests, not separate web and queue processes.
 
+Meilisearch uses a dedicated native Laravel HTTP client with 30-second requests, no automatic retries and no redirects. `client::fake()` intercepts it in application tests, and Laravel provides redacted HTTP logging and tracing. Task polling and atomic index swaps remain unchanged. A failed or canceled task never swaps the replacement into the active index.
+
+Direct `MeiliSearchDriver` calls must run in an application scope (`app.scope(async || { ... }).await`), just like handlers and queued jobs already do. `Error::Http` now wraps `laravel::http::client::Error`; match `Connection`, `Status`, `Decode` or `Invalid`, and inspect `error.response()` for HTTP status failures. This does not change the crawler's specialized HTTP/browser transport or replace rendered-page indexing with model search.
+
+For example, test a search of rendered `spatie.be` pages without contacting Meilisearch:
+
+```rust
+use laravel::{Application, http::client};
+use serde_json::json;
+use spatie_site_search::drivers::{Driver, MeiliSearchDriver};
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+# let app = Application::configure().for_testing(env!("CARGO_MANIFEST_DIR")).create();
+# tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(app.scope(async || {
+let http = client::fake()
+    .with("https://search.example.test/indexes/pages/search", json!({
+        "hits": [{"id": "page", "url": "https://spatie.be/blog", "title": "Blog",
+            "score": 0.0, "content": "Latest posts", "entries": [], "extra": {}}],
+        "estimatedTotalHits": 1
+    }))
+    .prevent_stray_requests();
+let driver = MeiliSearchDriver::new("https://search.example.test", None, json!({}))?;
+let results = driver.search("pages", "blog", 10, 0, &Default::default()).await?;
+assert_eq!(results.hits[0].url, "https://spatie.be/blog");
+# http.assert_sent_count(1);
+# Ok::<(), Box<dyn std::error::Error>>(())
+# }))?;
+# Ok(())
+# }
+```
+
 ## Profiles and indexers
 
 Profiles can independently customize crawling, indexing, extraction and crawler options. Register names by replacing the native `Profiles` binding:

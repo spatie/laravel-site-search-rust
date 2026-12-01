@@ -165,7 +165,7 @@ impl SearchManager {
                 })
             }
             "array" => Backend::Array(self.array.clone()),
-            "meilisearch" => Backend::MeiliSearch(MeiliSearchDriver::new(
+            "meilisearch" => Backend::MeiliSearch(Box::new(MeiliSearchDriver::new(
                 extra["meilisearch"]["url"]
                     .as_str()
                     .unwrap_or("http://127.0.0.1:7700"),
@@ -174,7 +174,7 @@ impl SearchManager {
                     .get("indexSettings")
                     .cloned()
                     .unwrap_or_else(|| serde_json::json!({})),
-            )?),
+            )?)),
             driver => {
                 return Err(Error::UnknownDriver(driver.to_owned()));
             }
@@ -189,7 +189,7 @@ impl SearchManager {
 enum Backend {
     Database(DatabaseDriver),
     Array(ArrayDriver),
-    MeiliSearch(MeiliSearchDriver),
+    MeiliSearch(Box<MeiliSearchDriver>),
 }
 
 impl Driver for Backend {
