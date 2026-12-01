@@ -18,6 +18,10 @@ The package inventory check does not publish or normalize the Git-only package-t
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
 
+- Clippy denies warnings in CI, including selected pedantic checks for error documentation, retained fluent builders and simpler `Option` handling.
+- Ownership checks also flag redundant clones and needless collections. The full pedantic group is not enabled; it adds test-style and numeric-cast warnings that need separate judgment.
+- Public errors retain typed causes and managed crawl errors remain inspectable after releasing the native cache lock.
+
 README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup lines prefixed with `# ` compile and execute but are hidden in rendered rustdoc. Assertions check the examples' results.
 
 Check the minimum supported Rust version:

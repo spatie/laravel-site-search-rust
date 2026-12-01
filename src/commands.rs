@@ -18,7 +18,7 @@ pub struct CreateIndex {
 impl CreateIndex {
     async fn handle(self, console: &mut Console) -> laravel::Result<()> {
         SiteSearchConfig::create_index(&self.name, &self.url).await?;
-        console.line("Index created. Run site-search:crawl to fill it.");
+        console.line("Index created. Dispatch a crawl job to fill it.");
         Ok(())
     }
 }

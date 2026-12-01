@@ -27,16 +27,18 @@ impl SearchConfig {
     /// `[data-no-index]` text, the `site-search-do-not-index` response header,
     /// and URLs with a decoded `page` or `utm_*` query key from the index.
     /// Standard robots noindex directives are honored independently.
+    ///
+    /// # Errors
+    /// Returns [`Error::Url`] for malformed URLs or [`Error::InvalidSiteUrl`]
+    /// for unsupported schemes, missing hosts or embedded credentials.
     pub fn new(base_url: &str) -> Result<Self> {
-        let mut base = Url::parse(base_url).map_err(|e| Error::Configuration(e.to_string()))?;
+        let mut base = Url::parse(base_url)?;
         if !matches!(base.scheme(), "http" | "https")
             || base.host_str().is_none()
             || !base.username().is_empty()
             || base.password().is_some()
         {
-            return Err(Error::Configuration(
-                "expected an HTTP(S) site URL without credentials".into(),
-            ));
+            return Err(Error::InvalidSiteUrl);
         }
         base.set_fragment(None);
         Self {
@@ -60,6 +62,9 @@ impl SearchConfig {
     }
 
     /// Add path globs whose content is ignored, while their links are followed.
+    ///
+    /// # Errors
+    /// Returns [`Error::Glob`] if a pattern is invalid.
     pub fn ignore_urls(
         mut self,
         patterns: impl IntoIterator<Item = impl AsRef<str>>,
@@ -71,6 +76,9 @@ impl SearchConfig {
     }
 
     /// Add path globs that must not be requested or followed, including redirects.
+    ///
+    /// # Errors
+    /// Returns [`Error::Glob`] if a pattern is invalid.
     pub fn do_not_crawl(
         mut self,
         patterns: impl IntoIterator<Item = impl AsRef<str>>,
@@ -82,21 +90,30 @@ impl SearchConfig {
     }
 
     /// Add CSS selectors whose entire subtrees are excluded from searchable text.
+    ///
+    /// # Errors
+    /// Returns [`Error::Selector`] with the invalid selector and parser diagnostic.
     pub fn ignore_selectors(
         mut self,
         selectors: impl IntoIterator<Item = impl AsRef<str>>,
     ) -> Result<Self> {
         for selector in selectors {
-            self.selectors.push(
-                Selector::parse(selector.as_ref())
-                    .map_err(|e| Error::Configuration(e.to_string()))?,
-            );
+            self.selectors
+                .push(
+                    Selector::parse(selector.as_ref()).map_err(|error| Error::Selector {
+                        selector: selector.as_ref().to_owned(),
+                        message: error.to_string(),
+                    })?,
+                );
         }
         Ok(self)
     }
 
     /// Add case-insensitive response header names. Presence, even an empty value,
     /// suppresses indexing but not link discovery.
+    ///
+    /// # Errors
+    /// Returns [`Error::InvalidHeader`] if a name is empty or contains invalid bytes.
     pub fn no_index_headers(
         mut self,
         headers: impl IntoIterator<Item = impl AsRef<str>>,
@@ -108,9 +125,7 @@ impl SearchConfig {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
             {
-                return Err(Error::Configuration(format!(
-                    "invalid header name: {header}"
-                )));
+                return Err(Error::InvalidHeader(header.to_owned()));
             }
             self.headers.push(header.to_ascii_lowercase());
         }
@@ -173,7 +188,5 @@ impl SearchConfig {
 }
 
 fn compile_glob(pattern: &str) -> Result<GlobMatcher> {
-    Glob::new(pattern)
-        .map(|g| g.compile_matcher())
-        .map_err(|e| Error::Configuration(e.to_string()))
+    Ok(Glob::new(pattern)?.compile_matcher())
 }

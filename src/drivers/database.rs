@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 
 /// Persistent search using a native application database connection.
 #[derive(Clone, Debug)]
+#[must_use]
 pub struct DatabaseDriver {
     connection: AnyConnection,
     full_text: bool,
@@ -36,6 +37,9 @@ impl DatabaseDriver {
 
     /// Explicitly create package tables. Existing page-only indexes should be
     /// crawled again to populate document metadata after upgrading.
+    ///
+    /// # Errors
+    /// Returns a framework error if tables or full-text search storage cannot be created.
     pub async fn migrate(&self) -> Result<()> {
         let mysql = matches!(
             self.connection.driver(),
@@ -69,7 +73,7 @@ impl Driver for DatabaseDriver {
             db::query!(tx, "DELETE FROM site_search_metadata WHERE id IN (SELECT id FROM site_search_pages WHERE index_name = {name})").delete().await?;
             db::query!(tx, "DELETE FROM site_search_pages WHERE index_name = {name}").delete().await?;
             for page in pages {
-                let document = serde_json::to_string(&page.document).map_err(|e| laravel::Error::from(std::io::Error::other(e)))?;
+                let document = serde_json::to_string(&page.document)?;
                 db::query!(tx, "INSERT INTO site_search_pages (id, index_name, url, title, content) VALUES ({page.id}, {name}, {page.url}, {page.title}, {page.content})").insert().await?;
                 db::query!(tx, "INSERT INTO site_search_metadata (id, document) VALUES ({page.id}, {document})").insert().await?;
                 let h1 = page.h1.as_deref().unwrap_or_default();
@@ -119,9 +123,8 @@ impl Driver for DatabaseDriver {
             .iter()
             .map(|term| format!("{:x}", Sha256::digest(term)))
             .collect();
-        let limit = i64::try_from(limit).map_err(|e| crate::Error::Configuration(e.to_string()))?;
-        let offset =
-            i64::try_from(offset).map_err(|e| crate::Error::Configuration(e.to_string()))?;
+        let limit = i64::try_from(limit)?;
+        let offset = i64::try_from(offset)?;
         let connection = &self.connection;
         let total = db::query!(connection, "SELECT COUNT(*) FROM site_search_pages p JOIN (SELECT page_id FROM site_search_terms WHERE term IN ({...terms}) GROUP BY page_id HAVING COUNT(*) = {count}) matched ON p.id = matched.page_id WHERE p.index_name = {name}").scalar::<i64>().await?.unwrap_or(0);
         results.total_count = total as usize;

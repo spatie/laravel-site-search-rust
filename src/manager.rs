@@ -56,57 +56,65 @@ impl SearchManager {
 
     /// Refresh a saved index. A native cache lock serializes concurrent jobs.
     /// Use a shared cache store when workers run in different processes.
+    ///
+    /// # Errors
+    /// Returns [`Error::AlreadyCrawling`] if the lock is held. Otherwise propagates
+    /// saved configuration, crawl, backend and framework failures without erasing their types.
     pub async fn crawl(&self, id: i64) -> Result<usize> {
         let lock = laravel::cache::lock(
             &format!("site-search:crawl:{id}"),
             Duration::from_secs(3600),
         )?;
-        lock.get(|| async {
-            let mut model = SiteSearchConfig::find_or_fail(id).await?;
-            let search = self.index(&model)?;
-            let rules = self.config.crawl_config(&model.crawl_url)?;
-            update!(model {
-                crawling_started_at: Some(Timestamp::now()),
-                crawling_ended_at: None::<Timestamp>,
-                finish_reason: None::<String>
-            })
-            .await?;
-            let result = search.crawl_with_events(rules, |crawler| crawler).await;
-            let reason = match &result {
-                Ok(_) => "completed".to_owned(),
-                Err(error) => error.to_string(),
-            };
-            update!(model {
-                crawling_ended_at: Some(Timestamp::now()),
-                finish_reason: Some(reason)
-            })
-            .await?;
-            if let Ok(report) = &result {
-                update!(model {
-                    number_of_urls_indexed: report.indexed as i64,
-                    urls_found: report.progress.discovered as i64,
-                    urls_failed: report.progress.failed as i64
-                })
-                .await?;
-            } else if let Err(Error::IncompleteCrawl {
-                discovered, failed, ..
-            }) = &result
-            {
-                update!(model {
-                    urls_found: *discovered as i64,
-                    urls_failed: *failed as i64
-                })
-                .await?;
-            }
-            result
-                .map(|report| report.indexed)
-                .map_err(laravel::Error::from)
+        lock.get(|| async { Ok(self.crawl_locked(id).await) })
+            .await?
+            .ok_or(Error::AlreadyCrawling(id))?
+    }
+
+    async fn crawl_locked(&self, id: i64) -> Result<usize> {
+        let mut model = SiteSearchConfig::find_or_fail(id).await?;
+        let search = self.index(&model)?;
+        let rules = self.config.crawl_config(&model.crawl_url)?;
+        update!(model {
+            crawling_started_at: Some(Timestamp::now()),
+            crawling_ended_at: None::<Timestamp>,
+            finish_reason: None::<String>
         })
-        .await?
-        .ok_or_else(|| Error::Backend("this index is already being crawled".into()))
+        .await?;
+        let result = search.crawl_with_events(rules, |crawler| crawler).await;
+        let reason = match &result {
+            Ok(_) => "completed".to_owned(),
+            Err(error) => error.to_string(),
+        };
+        update!(model {
+            crawling_ended_at: Some(Timestamp::now()),
+            finish_reason: Some(reason)
+        })
+        .await?;
+        if let Ok(report) = &result {
+            update!(model {
+                number_of_urls_indexed: report.indexed as i64,
+                urls_found: report.progress.discovered as i64,
+                urls_failed: report.progress.failed as i64
+            })
+            .await?;
+        } else if let Err(Error::IncompleteCrawl {
+            discovered, failed, ..
+        }) = &result
+        {
+            update!(model {
+                urls_found: *discovered as i64,
+                urls_failed: *failed as i64
+            })
+            .await?;
+        }
+        result.map(|report| report.indexed)
     }
 
     /// Resolve a saved name, driver, connection and profile, then search it.
+    ///
+    /// # Errors
+    /// Returns an error if the saved index is missing, its configuration is invalid,
+    /// or the selected driver cannot execute the query.
     pub async fn search(
         &self,
         name: &str,
@@ -133,9 +141,11 @@ impl SearchManager {
             .profile
             .as_ref()
             .unwrap_or(&self.config.default_profile);
-        let profile = self.profiles.0.get(profile_name).ok_or_else(|| {
-            Error::Configuration(format!("unknown search profile: {profile_name}"))
-        })?;
+        let profile = self
+            .profiles
+            .0
+            .get(profile_name)
+            .ok_or_else(|| Error::UnknownProfile(profile_name.clone()))?;
         let driver = match model
             .driver
             .as_deref()
@@ -166,9 +176,7 @@ impl SearchManager {
                     .unwrap_or_else(|| serde_json::json!({})),
             )?),
             driver => {
-                return Err(Error::Configuration(format!(
-                    "unknown search driver: {driver}"
-                )));
+                return Err(Error::UnknownDriver(driver.to_owned()));
             }
         };
         Ok(SiteSearch::with_driver(driver, &model.name)?

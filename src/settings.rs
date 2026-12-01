@@ -5,6 +5,8 @@ use laravel::config::Env;
 /// Global defaults. Per-index options live on the saved model.
 #[derive(Clone, Debug)]
 pub struct Config {
+    /// Register `site-search:crawl`. Disable when the application owns that command.
+    pub register_crawl_command: bool,
     /// Backend used when a model does not select one.
     pub default_driver: String,
     /// Name in the native `Profiles` binding.
@@ -28,6 +30,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            register_crawl_command: true,
             default_driver: "database".into(),
             default_profile: "default".into(),
             default_indexer: std::sync::Arc::new(crate::DefaultIndexer),

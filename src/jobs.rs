@@ -64,6 +64,9 @@ impl CrawlDispatcher {
         }))
     }
     /// Dispatch through the selected native job, or run it synchronously.
+    ///
+    /// # Errors
+    /// Propagates queue errors, or job errors when running synchronously.
     pub async fn dispatch(&self, id: i64, sync: bool) -> laravel::Result<()> {
         (self.0)(id, sync).await
     }

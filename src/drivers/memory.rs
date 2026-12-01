@@ -33,16 +33,25 @@ impl Driver for ArrayDriver {
             for hit in indexes.get(index).into_iter().flatten() {
                 let weights = weights(hit);
                 if terms.iter().all(|term| weights.contains_key(term)) {
-                    let mut hit = hit.clone();
-                    hit.score = terms.iter().map(|term| weights[term]).sum();
-                    hits.push(hit);
+                    let score: f64 = terms.iter().map(|term| weights[term]).sum();
+                    hits.push((hit, score));
                 }
             }
         }
-        hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
+        hits.sort_by(|(a, a_score), (b, b_score)| {
+            b_score.total_cmp(a_score).then_with(|| a.url.cmp(&b.url))
+        });
         let total_count = hits.len();
         Ok(SearchResults {
-            hits: hits.into_iter().skip(offset).take(limit).collect(),
+            hits: hits
+                .into_iter()
+                .skip(offset)
+                .take(limit)
+                .map(|(hit, score)| Hit {
+                    score,
+                    ..hit.clone()
+                })
+                .collect(),
             total_count,
             limit,
             offset,
