@@ -2,7 +2,7 @@
 #![cfg(feature = "database-sqlite")]
 use laravel::{
     Application,
-    config::{Env, database::ConnectionConfig},
+    config::database::ConnectionConfig,
     container::Inject,
     model::update,
     queue::{self, Queueable},
@@ -78,13 +78,13 @@ fn in_memory_database() -> ConnectionConfig {
 
 fn application() -> Application {
     Application::configure()
-        .replace_env(Env::from_iter([
-            ("APP_ENV", "testing"),
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
             ("DB_CONNECTION", "sqlite"),
             ("CACHE_STORE", "memory"),
             ("QUEUE_CONNECTION", "sync"),
             ("SITE_SEARCH_PROFILE", "local"),
-        ]))
+        ])
         .with_providers(|providers| {
             providers.add(spatie_site_search::service_provider());
         })
@@ -305,12 +305,12 @@ impl CustomCrawl {
 }
 fn custom_job_application() -> Application {
     Application::configure()
-        .replace_env(Env::from_iter([
-            ("APP_ENV", "testing"),
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
             ("DB_CONNECTION", "sqlite"),
             ("QUEUE_CONNECTION", "sync"),
             ("SITE_SEARCH_QUEUE_CONNECTION", "sync"),
-        ]))
+        ])
         .with_providers(|providers| {
             providers.add(spatie_site_search::service_provider_with_job::<CustomCrawl>());
         })
@@ -352,6 +352,7 @@ impl ApplicationCrawl {
 
 fn application_with_own_crawl_command() -> Application {
     Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(
                 spatie_package_tools::Package::new("application").command::<ApplicationCrawl>(),

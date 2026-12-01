@@ -4,6 +4,11 @@ All notable changes to `spatie-site-search` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.2
+
+- Build integration-test applications with Laravel's generated key and testing defaults, overlaying package settings without replacing the environment.
+- Document native test setup and use Package Tools 0.1.2, preserving custom crawl jobs, profiles, indexers and commands.
+
 ## 0.1.1 - 2026-12-01
 
 This patch includes API and setup changes. See [upgrading from 0.1.0](docs/installation-and-setup.md#upgrading-from-010) before updating.

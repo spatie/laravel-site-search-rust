@@ -4,20 +4,20 @@ weight: 3
 ---
 
 - Requires Rust 1.99 or newer and `laravel-rust =0.1.0`.
-- Install version 0.1.1 from crates.io.
+- Install version 0.1.2 from crates.io.
 
 Add the package:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.1", features = ["database-sqlite"] }
+spatie-laravel-site-search = { version = "0.1.2", features = ["database-sqlite"] }
 ```
 
 No database driver is enabled by default. Select SQLite as above, or MySQL:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.1", features = ["database-mysql"] }
+spatie-laravel-site-search = { version = "0.1.2", features = ["database-mysql"] }
 ```
 
 - PostgreSQL uses `database-postgres`. Features forward to the framework database drivers.
@@ -29,7 +29,7 @@ spatie-laravel-site-search = { version = "0.1.1", features = ["database-mysql"] 
 - For connection-only use, pass a configured `laravel::db::AnyConnection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
 - Existing page-only indexes need one successful recrawl to populate metadata. No application tables are modified.
 
-The provider uses `spatie-laravel-package-tools` 0.1.0 from crates.io. No GitHub token is required to install the dependencies.
+The provider uses `spatie-laravel-package-tools` 0.1.2 from crates.io. No GitHub token is required to install the dependencies.
 
 Continue with [application integration](application-integration.md) for jobs, commands and typed configuration.
 

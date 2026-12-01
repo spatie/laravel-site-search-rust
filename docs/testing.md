@@ -3,6 +3,8 @@ title: Testing
 weight: 5
 ---
 
+Build test applications with `Application::configure().for_testing(root)`, then add package-specific environment values with `with_envs`. Do not replace the entire environment after `for_testing`: that discards its generated application key and isolated defaults. Custom providers, indexers, profiles and crawl jobs can still be installed through the application's normal callbacks.
+
 Run these checks from the package directory:
 
 ```sh
