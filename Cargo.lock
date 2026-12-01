@@ -4000,21 +4000,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "spatie-site-search"
+name = "spatie-laravel-package-tools"
+version = "0.1.0"
+source = "git+https://github.com/spatie/laravel-package-tools-rust?rev=f5a00d0986f79b9270a9269739f67baa942b23e1#f5a00d0986f79b9270a9269739f67baa942b23e1"
+dependencies = [
+ "laravel-rust",
+]
+
+[[package]]
+name = "spatie-laravel-site-search"
 version = "0.1.0"
 dependencies = [
  "axum",
  "clap",
+ "ego-tree",
  "globset",
  "laravel-rust",
+ "reqwest 0.12.28",
  "scraper",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
  "spatie-crawler",
+ "spatie-laravel-package-tools",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]
@@ -4910,6 +4924,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

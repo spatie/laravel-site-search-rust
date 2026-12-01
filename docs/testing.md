@@ -11,8 +11,10 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 cargo doc --locked --no-deps --all-features
-cargo package --locked
+cargo package --locked --list
 ```
+
+The package inventory check does not publish or normalize the Git-only package-tools dependency into a crates.io dependency. Archive verification through `cargo package` is not supported with that unpublished dependency; source compilation is checked above.
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
 
@@ -36,5 +38,11 @@ cargo audit
 CI runs stable checks on Linux, macOS and Windows, and the MSRV and audit checks on Linux. An audit requires access to the RustSec advisory database.
 
 The integration suite starts HTTP servers bound to ephemeral loopback ports. SQLite databases live in disposable directories. It checks actual ranked query values, selector/URL/header exclusions, archived-page removal, decoded query keys and retained query values, index isolation, incomplete-crawl safety, and persistence across separate CLI processes. It never visits a production site.
+
+Native `#[laravel::test]` cases run provider migrations, commands, saved-model jobs, container-selected profiles/indexers and custom jobs with the framework's queue and event fakes. Extraction, anchored snippets, driver pagination and transactional rollback cases are adapted from the PHP test suite.
+
+`tests/drivers.rs` also tests native database full-text prefixes, SQLite/PostgreSQL stemming, blank-query browsing, pagination, index isolation and rollback. Set `SITE_SEARCH_TEST_DATABASE_URL` and include `--test drivers` when running against a disposable MySQL/PostgreSQL database; CI does this for both.
+
+To exercise remote task processing, filters, atomic swaps and failed refreshes, start disposable Meilisearch 1.59 and set `SITE_SEARCH_TEST_MEILISEARCH_URL`, then run `cargo test --locked --all-features --test meilisearch`. Without this variable that test skips remote work. CI supplies a real Meilisearch service. Never use an existing production Meilisearch instance: the test creates and deletes indexes.
 
 To run the crawl/ranking/refresh/large-page cases against a disposable server database, set `SITE_SEARCH_TEST_DATABASE_URL` to a database owned by the test process, then run `cargo test --locked --all-features --test site_search -- --test-threads=1`. These cases create the search tables and replace named test indexes. Never supply an application or production database. Scope, redirect, and CLI-process cases still exercise their own disposable SQLite databases. CI runs the server cases against MySQL 8.4 and PostgreSQL 17.
