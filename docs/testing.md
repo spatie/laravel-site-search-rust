@@ -14,7 +14,7 @@ cargo doc --locked --no-deps --all-features
 cargo package --locked --list
 ```
 
-The package inventory check does not publish or normalize the Git-only package-tools dependency into a crates.io dependency. Archive verification through `cargo package` is not supported with that unpublished dependency; source compilation is checked above.
+The package inventory check lists the selected source files without publishing. Version 0.1.0 and package-tools 0.1.0 are published on crates.io; `cargo package --locked` verifies a registry archive.
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
 
