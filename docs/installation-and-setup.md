@@ -28,7 +28,7 @@ spatie-laravel-site-search = { git = "https://github.com/spatie/laravel-site-sea
 - For connection-only use, pass a configured `laravel::db::AnyConnection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
 - Existing page-only indexes need one successful recrawl to populate metadata. No application tables are modified.
 
-The provider uses `spatie-laravel-package-tools` pinned to revision `f5a00d0`. Git dependencies are public. CI can use `SPATIE_GITHUB_TOKEN` when present but does not require it.
+The provider uses `spatie-laravel-package-tools` pinned to revision `f6bd339`. Git dependencies are public. CI can use `SPATIE_GITHUB_TOKEN` when present but does not require it.
 
 Continue with [application integration](application-integration.md) for jobs, commands and typed configuration.
 
