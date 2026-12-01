@@ -37,7 +37,7 @@ All documentation is available [on our documentation site](https://spatie.be/doc
 You can install the package with Cargo:
 
 ```sh
-cargo add spatie-laravel-site-search
+cargo add spatie-laravel-site-search --features database-sqlite
 ```
 
 ## Testing

@@ -4,6 +4,18 @@ All notable changes to `spatie-site-search` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-01
+
+This patch includes API and setup changes. See [upgrading from 0.1.0](docs/installation-and-setup.md#upgrading-from-010) before updating.
+
+- Make database drivers opt-in. Enable `database-sqlite`, `database-mysql` or `database-postgres`, or select a driver on the application's Laravel dependency.
+- Use a dedicated native Laravel HTTP client for Meilisearch, supporting HTTP fakes and framework logging/tracing. Requests no longer follow redirects or retry writes automatically.
+- `Error::Http` now contains `laravel::http::client::Error`, and direct Meilisearch calls require an application scope. Task polling, atomic swaps and rendered-site crawling remain intact.
+- Watch the migration directory so additions and renames trigger recompilation.
+- Test native HTTP errors, authentication, query parameters and failed/canceled tasks. Add a spatie.be search example.
+
+## 0.1.0
+
 - Add typed configuration, framework, crawl-lock and remote task errors; managed crawls preserve their original errors.
 - Replace `Error::Configuration` and `Error::Backend` with specific variants, and rename `Error::Database` to `Error::Framework`. Include a fallback when matching the non-exhaustive enum.
 - Allow applications to disable the package's `site-search:crawl` registration through `Config::register_crawl_command`.

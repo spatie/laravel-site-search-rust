@@ -1,15 +1,19 @@
 use super::Driver;
 use crate::{Error, Hit, Result, SearchResults};
-use reqwest::{Method, StatusCode};
+use laravel::http::{
+    Method, StatusCode,
+    client::{Client, Response, reqwest},
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 use url::Url;
 
 /// Meilisearch HTTP backend with task completion and atomic index swaps.
+/// Send requests inside a Laravel application scope, including standalone callers.
 #[derive(Clone)]
 pub struct MeiliSearchDriver {
-    client: reqwest::Client,
+    client: Client,
     url: Url,
     key: Option<String>,
     settings: Map<String, Value>,
@@ -32,8 +36,8 @@ impl MeiliSearchDriver {
     /// Use an explicit endpoint, optional API key and index settings.
     ///
     /// # Errors
-    /// Returns URL, endpoint or settings errors for invalid configuration, or an
-    /// HTTP error if the client cannot be constructed. Does not contact the server.
+    /// Returns URL, endpoint or settings errors for invalid configuration.
+    /// Does not contact the server; transport errors are reported when sending requests.
     pub fn new(url: &str, key: Option<String>, settings: Value) -> Result<Self> {
         let url = Url::parse(url)?;
         if !matches!(url.scheme(), "http" | "https")
@@ -49,21 +53,20 @@ impl MeiliSearchDriver {
             return Err(Error::InvalidSettings);
         };
         Ok(Self {
-            client: reqwest::Client::builder()
+            client: Client::new()
                 .timeout(Duration::from_secs(30))
-                .build()?,
+                .configure_transport(|transport| {
+                    transport
+                        .redirect(reqwest::redirect::Policy::none())
+                        .retry(reqwest::retry::never())
+                }),
             url,
             key,
             settings,
         })
     }
 
-    async fn request(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> Result<reqwest::Response> {
+    async fn request(&self, method: Method, path: &str, body: Option<Value>) -> Result<Response> {
         let mut url = self.url.clone();
         let (path, query) = path
             .split_once('?')
@@ -74,9 +77,9 @@ impl MeiliSearchDriver {
             path
         ));
         url.set_query(query);
-        let mut request = self.client.request(method, url);
+        let mut request = self.client.request(method, url.as_str());
         if let Some(key) = &self.key {
-            request = request.bearer_auth(key);
+            request = request.token(key);
         }
         if let Some(body) = body {
             request = request.json(&body);
@@ -93,17 +96,15 @@ impl MeiliSearchDriver {
         let task: Task = self
             .request(method, path, body)
             .await?
-            .error_for_status()?
-            .json()
-            .await?;
+            .ensure_successful()?
+            .json()?;
         tokio::time::timeout(Duration::from_secs(60), async {
             loop {
                 let status: Value = self
                     .request(Method::GET, &format!("tasks/{}", task.task_uid), None)
                     .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+                    .ensure_successful()?
+                    .json()?;
                 match status["status"].as_str() {
                     Some("succeeded") => return Ok(()),
                     Some(status @ ("failed" | "canceled")) => {
@@ -161,7 +162,7 @@ impl Driver for MeiliSearchDriver {
                 )
                 .await?;
             } else {
-                response.error_for_status()?;
+                response.ensure_successful()?;
             }
             self.task(
                 Method::POST,
@@ -205,9 +206,8 @@ impl Driver for MeiliSearchDriver {
                 Some(Value::Object(body)),
             )
             .await?
-            .error_for_status()?
-            .json()
-            .await?;
+            .ensure_successful()?
+            .json()?;
         Ok(SearchResults {
             hits: result.hits,
             total_count: result.total,
@@ -223,7 +223,7 @@ impl Driver for MeiliSearchDriver {
         if response.status() == StatusCode::NOT_FOUND {
             return Ok(());
         }
-        response.error_for_status()?;
+        response.ensure_successful()?;
         self.task(Method::DELETE, &format!("indexes/{index}"), None)
             .await
     }
@@ -246,9 +246,8 @@ impl Driver for MeiliSearchDriver {
                     None,
                 )
                 .await?
-                .error_for_status()?
-                .json()
-                .await?;
+                .ensure_successful()?
+                .json()?;
             let empty = value.results.is_empty();
             names.extend(value.results.into_iter().map(|index| index.uid));
             if empty || names.len() >= value.total {
@@ -262,9 +261,8 @@ impl Driver for MeiliSearchDriver {
         let stats: Stats = self
             .request(Method::GET, &format!("indexes/{index}/stats"), None)
             .await?
-            .error_for_status()?
-            .json()
-            .await?;
+            .ensure_successful()?
+            .json()?;
         Ok(stats.number_of_documents)
     }
     async fn is_processing(&self, index: &str) -> Result<bool> {
@@ -272,9 +270,8 @@ impl Driver for MeiliSearchDriver {
         let stats: Stats = self
             .request(Method::GET, &format!("indexes/{index}/stats"), None)
             .await?
-            .error_for_status()?
-            .json()
-            .await?;
+            .ensure_successful()?
+            .json()?;
         Ok(stats.is_indexing)
     }
 }

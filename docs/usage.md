@@ -85,10 +85,10 @@ Those are the default exact-token rules. Select `DatabaseDriver::full_text()` or
 Set `SITE_SEARCH_DATABASE_URL` to a disposable or application-owned database URL. Do not pass credentials through shell history. For example, an SQLite URL is `sqlite://storage/search.sqlite?mode=rwc`.
 
 ```sh
-cargo run --locked -- --index blog crawl https://your-site.example \
+cargo run --locked --features database-sqlite -- --index blog crawl https://your-site.example \
     --ignore-url '/' --ignore-url '/archive*' --ignore-url '/search' \
     --ignore-selector '.advertisement' --do-not-crawl '/admin*'
-cargo run --locked -- --index blog query 'rust database' --limit 40
+cargo run --locked --features database-sqlite -- --index blog query 'rust database' --limit 40
 ```
 
 The standalone `spatie-site-search` binary retains these connection-only commands. `crawl` creates the search storage tables if needed. `query` does not change the database. Each result prints `score`, a tab, and the URL. Use `--allow-private-networks` only for a disposable local site. CLI failures exit nonzero. For saved indexes and native queued jobs, use the [application integration](application-integration.md).

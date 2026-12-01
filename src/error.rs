@@ -59,7 +59,7 @@ pub enum Error {
     Serialization(#[from] serde_json::Error),
     /// A remote search request failed or returned an invalid response.
     #[error(transparent)]
-    Http(#[from] reqwest::Error),
+    Http(#[from] laravel::http::client::Error),
     /// A Meilisearch write task failed or was canceled.
     #[error("Meilisearch task {id} {status}")]
     TaskFailed {
