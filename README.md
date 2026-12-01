@@ -47,6 +47,8 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 ```
 
+Integration tests use Laravel's `for_testing` defaults and `with_envs` for additional configuration, preserving the generated application key. See the [testing guide](docs/testing.md).
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
