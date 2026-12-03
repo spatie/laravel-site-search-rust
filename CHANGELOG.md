@@ -9,6 +9,11 @@ All notable changes to `spatie-site-search` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.4
+
+- Add `.without_migrations()` to the default and custom-job providers through Package Tools 0.1.5, without changing public configuration structs. Auto-registration remains enabled by default.
+- Keep services and commands when applications own the schema. Opting out skips all bundled migrations, including future additions; applications must supply missing schema and search objects.
+
 ## 0.1.2
 
 - Build integration-test applications with Laravel's generated key and testing defaults, overlaying package settings without replacing the environment.

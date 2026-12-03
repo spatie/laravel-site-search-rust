@@ -4001,16 +4001,16 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-package-tools"
-version = "0.1.3"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6adfb988b89c63d8dd5a026eb0f48bb1b634fcc427ed5e92b6130fc85f9d752e"
+checksum = "d8f2d93616b47ccb76ab6898e10ba9b7284c40b1b6d681f695851c83ee223f9a"
 dependencies = [
  "laravel-rust",
 ]
 
 [[package]]
 name = "spatie-laravel-site-search"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "axum",
  "clap",
