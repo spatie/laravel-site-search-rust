@@ -3,21 +3,21 @@ title: Installation
 weight: 3
 ---
 
-- Requires Rust 1.99 or newer and `laravel-rust =0.1.0`.
-- Install version 0.1.2 from crates.io.
+- Requires Rust 1.99 or newer and `laravel-rust >=0.1.0, <1.0`.
+- Install version 0.1.3 from crates.io.
 
 Add the package:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.2", features = ["database-sqlite"] }
+spatie-laravel-site-search = { version = "0.1.3", features = ["database-sqlite"] }
 ```
 
 No database driver is enabled by default. Select SQLite as above, or MySQL:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.2", features = ["database-mysql"] }
+spatie-laravel-site-search = { version = "0.1.3", features = ["database-mysql"] }
 ```
 
 - PostgreSQL uses `database-postgres`. Features forward to the framework database drivers.
