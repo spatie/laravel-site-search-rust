@@ -2,18 +2,20 @@ use crate::{
     Config, Profiles, SearchManager, commands,
     jobs::{CrawlDispatcher, CrawlSiteJob},
 };
-use laravel::{db::DatabaseManager, foundation::ServiceProvider, queue::Job};
+use laravel::{db::DatabaseManager, queue::Job};
 use spatie_package_tools::Package;
 
 /// Register config, native migrations, services and commands. Migrations are
 /// registered only; installation and crawling never run during application boot.
-pub fn service_provider() -> impl ServiceProvider {
+/// Call `.without_migrations()` when the application owns the schema.
+pub fn service_provider() -> Package {
     service_provider_with_job::<CrawlSiteJob>()
 }
 
 /// Select an application's own native crawl job, including its queue options.
 /// Native application bindings can also replace `CrawlDispatcher` or `Profiles`.
-pub fn service_provider_with_job<J: Job + From<i64>>() -> impl ServiceProvider {
+/// Call `.without_migrations()` when the application owns the schema.
+pub fn service_provider_with_job<J: Job + From<i64>>() -> Package {
     Package::new("site-search")
         .config(|config, env| {
             config.set(Config::from_env(env));

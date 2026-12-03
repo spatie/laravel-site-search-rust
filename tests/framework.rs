@@ -104,6 +104,53 @@ fn application() -> Application {
         .create()
 }
 
+#[tokio::test]
+async fn package_migrations_are_optional_without_disabling_services() -> laravel::Result<()> {
+    for skip in [false, true] {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("DB_CONNECTION", "sqlite")
+            .with_config(|config, _| {
+                config
+                    .database
+                    .add_connection("sqlite", in_memory_database());
+            })
+            .with_providers(|providers| {
+                let provider = spatie_site_search::service_provider_with_job::<CrawlSiteJob>();
+                providers.add(if skip {
+                    provider.without_migrations()
+                } else {
+                    provider
+                });
+            })
+            .create();
+        app.command("migrate --force --no-interaction")
+            .await
+            .assert_successful();
+        app.scope(async || {
+            let connection = laravel::db::connection("sqlite")?;
+            assert_eq!(
+                connection.schema().has_table("site_search_configs").await?,
+                !skip
+            );
+            assert_eq!(
+                connection.schema().has_table("site_search_pages").await?,
+                !skip
+            );
+            let _manager = app.resolve::<SearchManager>().await;
+            Ok::<_, laravel::Error>(())
+        })
+        .await?;
+        app.command("list")
+            .await
+            .assert_successful()
+            .assert_output_contains("site-search:create-index");
+    }
+    // The default provider exposes the same opt-out as the custom-job provider.
+    let _provider = spatie_site_search::service_provider().without_migrations();
+    Ok(())
+}
+
 struct Site {
     url: String,
     task: tokio::task::JoinHandle<()>,
