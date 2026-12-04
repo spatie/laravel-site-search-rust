@@ -38,7 +38,7 @@ objects; opting out does not validate or upgrade an existing schema.
 - For connection-only use, pass a configured `laravel::db::AnyConnection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
 - Existing page-only indexes need one successful recrawl to populate metadata. No application tables are modified.
 
-The provider uses `spatie-laravel-package-tools` 0.1.5 from crates.io. No GitHub token is required to install the dependencies.
+The provider uses `spatie-laravel-package-tools` 0.1.6 or newer from crates.io to register migrations on Laravel Rust 0.1 and 0.2. No GitHub token is required to install the dependencies.
 
 Continue with [application integration](application-integration.md) for jobs, commands and typed configuration.
 

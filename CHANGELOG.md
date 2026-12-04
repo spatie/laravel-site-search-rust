@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-site-search` will be documented in this file.
 
+## 0.1.5
+
+- Register bundled migrations on Laravel Rust 0.1 and 0.2 through Package Tools 0.1.6. Laravel 0.1.0 remains supported.
+- Test the newest published Laravel release in CI alongside the oldest supported version.
+
 ## 0.1.3 - Unreleased
 
 - Allow Laravel Rust and package-tools releases below 1.0 while retaining the existing minimum versions.
