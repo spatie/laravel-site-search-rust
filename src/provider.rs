@@ -20,7 +20,7 @@ pub fn service_provider_with_job<J: Job + From<i64>>() -> Package {
         .config(|config, env| {
             config.set(Config::from_env(env));
         })
-        .migrations(laravel::db::migrations!("src/migrations"))
+        .migrations(spatie_package_tools::migrations!("src/migrations"))
         .command::<commands::CreateIndex>()
         .command::<commands::List>()
         .command::<commands::Search>()
