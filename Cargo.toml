@@ -28,7 +28,7 @@ laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-feature
 spatie-laravel-package-tools = { version = ">=0.1.6, <1.0", features = ["database"] }
 spatie-crawler = "=0.2.2"
 globset = "0.4"
-scraper = "0.24"
+scraper = "0.29"
 ego-tree = "0.10"
 uuid = { version = "1", features = ["v4"] }
 serde = { version = "1", features = ["derive"] }
