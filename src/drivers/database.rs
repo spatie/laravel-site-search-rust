@@ -79,7 +79,7 @@ impl Driver for DatabaseDriver {
                 let h1 = page.h1.as_deref().unwrap_or_default();
                 let description = page.description.as_deref().unwrap_or_default();
                 db::query!(tx, "INSERT INTO site_search_fulltext (id, index_name, title, content, h1, description, url) VALUES ({page.id}, {name}, {page.title}, {page.content}, {h1}, {description}, {page.url})").insert().await?;
-                let rows: Vec<_> = weights(page).into_iter().map(|(term, score)| (format!("{:x}", Sha256::digest(term)), &page.id, score)).collect();
+                let rows: Vec<_> = weights(page).into_iter().map(|(term, score)| (hex::encode(Sha256::digest(term)), &page.id, score)).collect();
                 for batch in rows.chunks(250) {
                     db::query!(tx, "INSERT INTO site_search_terms (term, page_id, score) VALUES {...batch(0, 1, 2)}").insert().await?;
                 }
@@ -121,7 +121,7 @@ impl Driver for DatabaseDriver {
         let count = terms.len() as i64;
         let terms: Vec<_> = terms
             .iter()
-            .map(|term| format!("{:x}", Sha256::digest(term)))
+            .map(|term| hex::encode(Sha256::digest(term)))
             .collect();
         let limit = i64::try_from(limit)?;
         let offset = i64::try_from(offset)?;
