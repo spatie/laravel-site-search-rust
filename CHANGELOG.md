@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-site-search` will be documented in this file.
 
+## 0.1.7 - 2026-12-07
+
+- Update spatie-crawler to 0.2.3, scraper to 0.29 and ego-tree to 0.11.1 together.
+- Update sha2 to 0.11.3, preserving lowercase hexadecimal document IDs and search-term hashes.
+
 ## 0.1.5
 
 - Register bundled migrations on Laravel Rust 0.1 and 0.2 through Package Tools 0.1.6. Laravel 0.1.0 remains supported.

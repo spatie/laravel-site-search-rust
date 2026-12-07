@@ -168,10 +168,8 @@ impl<D: Driver, P: SearchProfile> SiteSearch<D, P> {
                         self.profile
                             .document(&page, &config, self.indexer.as_ref())?
                     {
-                        let id = format!(
-                            "{:x}",
-                            Sha256::digest(format!("{}\0{}", self.name, document.url))
-                        );
+                        let id =
+                            hex::encode(Sha256::digest(format!("{}\0{}", self.name, document.url)));
                         if events {
                             laravel::event::dispatch(crate::events::IndexedUrl {
                                 index: self.name.clone(),

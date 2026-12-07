@@ -95,7 +95,7 @@ async fn failed_database_replacement_rolls_back_deleted_pages_and_terms() {
     let connection = DatabaseManager::new(&Database::default(), ".")
         .connect(ConnectionConfig::new("sqlite::memory:"))
         .unwrap();
-    let driver = DatabaseDriver::new(connection);
+    let driver = DatabaseDriver::new(connection.clone());
     driver.migrate().await.unwrap();
     let page = Hit {
         id: "one".into(),
@@ -110,6 +110,15 @@ async fn failed_database_replacement_rolls_back_deleted_pages_and_terms() {
         .replace("docs", std::slice::from_ref(&page))
         .await
         .unwrap();
+    assert_eq!(
+        connection
+            .query("SELECT term FROM site_search_terms WHERE page_id = 'one'")
+            .scalar::<String>()
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("0d8da7dc169a0c12f0a6f121b819ca38b055b6e2440830f3453bb6c17d3c3106")
+    );
     assert!(driver.replace("docs", &[page.clone(), page]).await.is_err());
     let result = driver
         .search("docs", "preserved", 20, 0, &Default::default())
