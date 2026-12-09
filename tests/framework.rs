@@ -64,12 +64,7 @@ impl SearchProfile for ThirdOnly {
 }
 
 fn in_memory_database() -> ConnectionConfig {
-    let mut connection = ConnectionConfig::sqlite(
-        laravel::config::database::SqliteOptions::new()
-            .filename(format!("//site-search/{}", uuid::Uuid::new_v4()))
-            .in_memory(true)
-            .shared_cache(true),
-    );
+    let mut connection = ConnectionConfig::sqlite(laravel::config::database::SqliteOptions::new());
     connection.max_connections = 1;
     connection
 }
