@@ -3,21 +3,21 @@ title: Installation
 weight: 3
 ---
 
-- Requires Rust 1.99 or newer and `laravel-rust >=0.1.0, <1.0`.
-- Install version 0.1.4 from crates.io.
+- Requires Rust 1.99 or newer and `laravel-rust >=0.3.0, <1.0`.
+- Install version 0.1.8 from crates.io.
 
 Add the package:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.4", features = ["database-sqlite"] }
+spatie-laravel-site-search = { version = "0.1.8", features = ["database-sqlite"] }
 ```
 
 No database driver is enabled by default. Select SQLite as above, or MySQL:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.4", features = ["database-mysql"] }
+spatie-laravel-site-search = { version = "0.1.8", features = ["database-mysql"] }
 ```
 
 - PostgreSQL uses `database-postgres`. Features forward to the framework database drivers.
@@ -35,10 +35,10 @@ Auto-registration stays enabled by default. Rust embeds migrations rather than p
 files. The application must supply any missing tables, columns and driver-specific search
 objects; opting out does not validate or upgrade an existing schema.
 
-- For connection-only use, pass a configured `laravel::db::AnyConnection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
+- For connection-only use, pass a configured `laravel::db::Connection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
 - Existing page-only indexes need one successful recrawl to populate metadata. No application tables are modified.
 
-The provider uses `spatie-laravel-package-tools` 0.1.6 or newer from crates.io to register migrations on Laravel Rust 0.1 and 0.2. No GitHub token is required to install the dependencies.
+The provider uses `spatie-laravel-package-tools` 0.1.8 or newer from crates.io to register migrations on Laravel Rust 0.3. No GitHub token is required to install the dependencies.
 
 Continue with [application integration](application-integration.md) for jobs, commands and typed configuration.
 

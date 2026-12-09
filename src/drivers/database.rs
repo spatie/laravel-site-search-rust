@@ -1,6 +1,6 @@
 use super::{Driver, query_tokens, weights};
 use crate::{Document, Hit, Result, SearchResults};
-use laravel::db::{self, AnyConnection};
+use laravel::db::{self, Connection};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Debug)]
 #[must_use]
 pub struct DatabaseDriver {
-    connection: AnyConnection,
+    connection: Connection,
     full_text: bool,
 }
 
@@ -21,7 +21,7 @@ pub(super) struct Row {
 
 impl DatabaseDriver {
     /// Keep connection and backend selection in the application.
-    pub fn new(connection: AnyConnection) -> Self {
+    pub fn new(connection: Connection) -> Self {
         Self {
             connection,
             full_text: false,

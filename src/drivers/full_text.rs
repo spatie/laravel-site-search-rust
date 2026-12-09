@@ -1,10 +1,10 @@
 //! Native database full-text indexes, kept in the page replacement transaction.
 use super::{database::Row, query_tokens};
 use crate::{Hit, Result, SearchResults};
-use laravel::db::{self, AnyConnection};
+use laravel::db::{self, Connection};
 use serde_json::{Map, Value};
 
-pub(super) async fn migrate(connection: &AnyConnection) -> Result<()> {
+pub(super) async fn migrate(connection: &Connection) -> Result<()> {
     match connection.driver() {
         db::Driver::Sqlite => {
             connection.query("CREATE VIRTUAL TABLE IF NOT EXISTS site_search_fulltext USING fts5(id UNINDEXED, index_name UNINDEXED, title, content, h1, description, url, tokenize='porter unicode61')").statement().await?;
@@ -34,7 +34,7 @@ pub(super) async fn migrate(connection: &AnyConnection) -> Result<()> {
 }
 
 pub(super) async fn search(
-    connection: &AnyConnection,
+    connection: &Connection,
     name: &str,
     query: &str,
     limit: usize,

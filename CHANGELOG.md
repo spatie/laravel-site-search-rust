@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-site-search` will be documented in this file.
 
+## 0.1.8 - 2026-12-09
+
+- Replace removed `AnyConnection` types with Laravel Rust 0.3's `Connection` and register migrations through Package Tools 0.1.8. These are the new minimum supported versions.
+- Refresh locked dependencies and test the supported minimum and latest framework releases.
+
 ## 0.1.7 - 2026-12-07
 
 - Update spatie-crawler to 0.2.3, scraper to 0.29 and ego-tree to 0.11.1 together.
