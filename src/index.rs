@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use laravel::db::AnyConnection;
+use laravel::db::Connection;
 use sha2::{Digest, Sha256};
 use spatie_crawler::{CrawlEvent, Crawler, CrawlerBuilder, FinishReason};
 
@@ -34,7 +34,7 @@ impl SiteSearch {
     ///
     /// # Errors
     /// Returns [`Error::InvalidIndexName`] for an invalid name. Does not query storage.
-    pub fn new(connection: AnyConnection, name: &str) -> Result<Self> {
+    pub fn new(connection: Connection, name: &str) -> Result<Self> {
         Self::with_driver(DatabaseDriver::new(connection), name)
     }
 

@@ -64,14 +64,7 @@ impl SearchProfile for ThirdOnly {
 }
 
 fn in_memory_database() -> ConnectionConfig {
-    // A UNC-shaped name is absolute on Windows and Unix, without a drive prefix
-    // that SQLx cannot serialize to a URL during native refresh_database setup.
-    let mut connection = ConnectionConfig::sqlite(
-        laravel::db::sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(format!("//site-search/{}", uuid::Uuid::new_v4()))
-            .in_memory(true)
-            .shared_cache(true),
-    );
+    let mut connection = ConnectionConfig::sqlite(laravel::config::database::SqliteOptions::new());
     connection.max_connections = 1;
     connection
 }
