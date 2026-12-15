@@ -4057,9 +4057,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-crawler"
-version = "0.2.3"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c41174e3a8e751bd60acd0d451a0bc1b00fd78573a9886addf7280c9b991f96"
+checksum = "756bf3e2ab895e8beb0b31b3eecef38b72065109465530c3cc9339b5cdfd0b7a"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
