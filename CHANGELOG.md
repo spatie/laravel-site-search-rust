@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-site-search` will be documented in this file.
 
+## 0.1.9 - 2026-12-16
+
+- Update spatie-crawler to 0.3.0 for credential isolation and bounded URL discovery. Crawler 0.3.1 requires a newer SQLite library than Laravel Rust supports.
+- Test Laravel Rust 0.4 explicitly while retaining 0.3 support.
+
 ## 0.1.8 - 2026-12-09
 
 - Replace removed `AnyConnection` types with Laravel Rust 0.3's `Connection` and register migrations through Package Tools 0.1.8. These are the new minimum supported versions.
