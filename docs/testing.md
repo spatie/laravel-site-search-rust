@@ -18,7 +18,7 @@ cargo package --locked --list
 
 The package inventory check lists the selected source files without publishing. `cargo package --locked --all-features` verifies a registry archive.
 
-For a focused SQLite test run, pass `--features database-sqlite`. No driver is enabled by default. Laravel database 0.1.0 requires at least one concrete driver to compile; its zero-driver build is an upstream limitation, not a reason to force SQLite on consumers. CI also checks MySQL-only and PostgreSQL-only library builds without dev SQLite feature unification.
+For a focused SQLite test run, pass `--features database-sqlite`. No driver is enabled by default. CI also checks MySQL-only and PostgreSQL-only library builds without dev SQLite feature unification. Compatibility CI covers Laravel Rust 0.3, 0.4 and latest with Package Tools 0.1.10 or newer.
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
 

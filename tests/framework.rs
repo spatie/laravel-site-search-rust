@@ -395,7 +395,8 @@ fn application_with_own_crawl_command() -> Application {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(
-                spatie_package_tools::Package::new("application").command::<ApplicationCrawl>(),
+                spatie_package_tools::Package::<ApplicationCrawl>::new("application")
+                    .command::<ApplicationCrawl>(),
             );
             providers.add(spatie_site_search::service_provider());
         })
