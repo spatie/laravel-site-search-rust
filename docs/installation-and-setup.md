@@ -4,20 +4,20 @@ weight: 3
 ---
 
 - Requires Rust 1.99 or newer and `laravel-rust >=0.3.0, <1.0`.
-- Install version 0.1.8 from crates.io.
+- Install version 0.1.10 from crates.io.
 
 Add the package:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.8", features = ["database-sqlite"] }
+spatie-laravel-site-search = { version = "0.1.10", features = ["database-sqlite"] }
 ```
 
 No database driver is enabled by default. Select SQLite as above, or MySQL:
 
 ```toml
 [dependencies]
-spatie-laravel-site-search = { version = "0.1.8", features = ["database-mysql"] }
+spatie-laravel-site-search = { version = "0.1.10", features = ["database-mysql"] }
 ```
 
 - PostgreSQL uses `database-postgres`. Features forward to the framework database drivers.
@@ -38,7 +38,7 @@ objects; opting out does not validate or upgrade an existing schema.
 - For connection-only use, pass a configured `laravel::db::Connection` to `SiteSearch::new` and call `migrate().await` during setup. That creates only the search storage tables.
 - Existing page-only indexes need one successful recrawl to populate metadata. No application tables are modified.
 
-The provider uses `spatie-laravel-package-tools` 0.1.8 or newer from crates.io to register migrations on Laravel Rust 0.3. No GitHub token is required to install the dependencies.
+The provider requires `spatie-laravel-package-tools` >=0.1.10, <1.0 to register migrations on Laravel Rust >=0.3.0, <1.0. Both `service_provider()` and `service_provider_with_job::<Job>()` return `spatie_package_tools::Package<spatie_site_search::Config>`, sharing the same package identity even with a custom job. This keeps nested package providers distinct. No GitHub token is required to install the dependencies.
 
 Continue with [application integration](application-integration.md) for jobs, commands and typed configuration.
 

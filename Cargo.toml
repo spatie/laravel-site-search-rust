@@ -1,6 +1,6 @@
 [package]
 name = "spatie-laravel-site-search"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 rust-version = "1.99"
 authors = ["Freek Van der Herten <freek@spatie.be>"]
@@ -25,7 +25,7 @@ path = "src/main.rs"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = ">=0.3.0, <1.0", default-features = false }
-spatie-laravel-package-tools = { version = ">=0.1.8, <1.0", features = ["database"] }
+spatie-laravel-package-tools = { version = ">=0.1.10, <1.0", features = ["database"] }
 # Laravel's SQLite driver still uses rusqlite 0.43; crawler 0.3.1 requires 0.44.
 spatie-crawler = "=0.3.0"
 globset = "0.4"

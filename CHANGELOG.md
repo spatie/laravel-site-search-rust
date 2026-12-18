@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-site-search` will be documented in this file.
 
+## 0.1.10 - Unreleased
+
+- Require Package Tools >=0.1.10, <1.0 to keep nested package providers distinct. Both `service_provider()` and `service_provider_with_job()` now return `Package<Config>` instead of `Package`, sharing the same package identity for custom jobs.
+- Retain Laravel Rust >=0.3.0, <1.0 support and test 0.3, 0.4 and the latest release with the new Package Tools API.
+
 ## 0.1.9 - 2026-12-16
 
 - Update spatie-crawler to 0.3.0 for credential isolation and bounded URL discovery. Crawler 0.3.1 requires a newer SQLite library than Laravel Rust supports.
