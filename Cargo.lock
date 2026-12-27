@@ -4040,7 +4040,7 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-site-search"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "axum",
  "clap",
